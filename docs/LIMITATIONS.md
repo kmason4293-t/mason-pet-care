@@ -1,4 +1,4 @@
-# Known limitations (v0.1.0)
+# Known limitations (v0.2.0)
 
 **Testing**
 - The live app ↔ Supabase path was NOT tested end to end; the sandbox could not reach the project. The front end was tested against a mock server; the database was tested directly on the hosted project (rolled back, no data left).
@@ -8,6 +8,12 @@
 - Offline write queue (offline saves fail with a message).
 - Health tracking, medications (none are pre-loaded; no doses invented), schedules, inventory, vet reports, memory journal, photo UI, calendar, add/remove-dog UI.
 - Live Google Sheets sync (use `care_log` or CSV).
+
+**Guest access**
+- Needs "Allow anonymous sign-ins" turned on in Supabase. Not tested live end to end (sandbox cannot reach the project); database rules were tested live (40/40, rolled back) and the app against a mock.
+- A code works for anyone who has it until it expires or you end access. Codes are 12 hex characters (about 48 bits) and rely on Supabase's sign-in rate limits against guessing.
+- Guests who leave and return on the same phone stay signed in until the code's expiry. Each guest session is a separate anonymous account left in Supabase afterward.
+- Guests can read dog care notes and the members' display names.
 
 **Constraints**
 - CSP still allows inline script (single-file app).

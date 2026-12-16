@@ -15,6 +15,12 @@ Supabase project: `mason-pet-care` (ref `dntwmdfgaevqrdqghbqt`, us-east-1, Free 
 - [ ] Authentication → disable new sign-ups afterward.
 - [ ] Kaleb signs in → creates the household (seeds 3 dogs) → More → Household → add Leah by email.
 
+## 2b. Guest access (optional, one switch)
+- [ ] Supabase → Authentication → Sign In / Providers → turn on **Allow anonymous sign-ins** (guests use these behind the scenes).
+- [ ] If you also switch off new sign-ups, test guest entry afterward. Some Supabase versions block anonymous sign-ins when sign-ups are off. If guests then fail, leave sign-ups on: strangers who register still see nothing, because every table requires household membership.
+- [ ] Optional: Authentication → turn on leaked-password protection if your plan offers it.
+- [ ] Owner: More → Guest access → Create guest code, give the guest the code and the app address. Use "End all guest access" afterward.
+
 ## 3. Ongoing
 - [ ] Free plan has no automatic backups: download CSV/JSON regularly (More).
 - [ ] Free projects pause after about a week of inactivity; open the app to keep it alive.

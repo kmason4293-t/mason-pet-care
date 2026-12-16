@@ -2,7 +2,7 @@
 
 A mobile-first care log for our senior dogs (Gunner, Willow, Huckleberry). Record a feeding, water, bathroom break or walk in three taps. Both caregivers see the same history, with who and when.
 
-**Version 0.1.0 (first household release).** See `docs/LIMITATIONS.md` for what it does not do yet.
+**Version 0.2.0 (household release + guest access).** See `docs/LIMITATIONS.md` for what it does not do yet.
 
 ## What it does
 - Feed / Water / Bathroom / Walk quick actions, one or several dogs, outcome chips that save immediately, 6-second Undo.
@@ -11,6 +11,7 @@ A mobile-first care log for our senior dogs (Gunner, Willow, Huckleberry). Recor
 - History with two-tap Void (entries are never deleted; a correction row is added).
 - Household sign-in (email + password, password reset), two members, shared data via Supabase.
 - CSV download and JSON backup. Installable to the home screen (PWA).
+- Guest access: owner creates a time-limited code; sitters log care with no account (last 48 hours only).
 - Server stamps every record's entry time; clients cannot forge it.
 
 ## Layout

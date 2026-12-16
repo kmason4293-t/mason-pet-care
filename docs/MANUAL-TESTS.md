@@ -15,4 +15,8 @@
 13. Supabase Table Editor → `care_log` shows the records with Eastern times.
 14. Outsider test: a third account without a household sees no data.
 15. Screen reader (VoiceOver/TalkBack) can complete a feeding log.
-16. Layout on the smallest and largest phones you own; dark mode.
+16. Guest: owner makes a code; on another phone tap "Have a guest code?", enter name + code; log a feed; owner sees it under the guest's name.
+17. Guest cannot see Void, dog editing, downloads or household settings; History shows only the last 2 days.
+18. Owner taps End all guest access (twice); the guest's phone shows "guest access has ended" within ~30 s; the old code is refused.
+19. Wrong or expired code shows a clear message and leaves nothing signed in.
+20. Layout on the smallest and largest phones you own; dark mode.

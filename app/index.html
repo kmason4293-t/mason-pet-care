@@ -1,0 +1,191 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src https://dntwmdfgaevqrdqghbqt.supabase.co; form-action 'none'; base-uri 'none'"><meta name="theme-color" content="#355B43"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mason"><title>Mason Pet Care</title>
+<style>
+:root{--forest:#355B43;--sage:#A8B5A2;--cream:#F4F0E5;--gold:#D6B36A;--clay:#C98268;--lav:#D9CEE5;--bg:var(--cream);--card:#fff;--ink:#1f3329;--mute:#5a6e60;--line:#d9d4c4;--r:20px;--s1:8px;--s2:16px;--s3:24px;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#16221b;--card:#223229;--ink:#eef3ec;--mute:#b3c4b6;--line:#3a4f41}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:auto;padding:var(--s2)}h1{font-size:28px;margin:0}h2{font-size:19px;margin:0 0 var(--s1)}p{margin:4px 0}.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border-radius:var(--r);padding:var(--s2);margin-bottom:var(--s2);border:1px solid var(--line)}
+button,select,input,textarea{font:inherit;color:inherit;min-height:52px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);padding:10px 14px}
+button{cursor:pointer;font-weight:650;transition:transform .12s}button:active{transform:scale(.97)}button.p{background:var(--forest);color:#fff;border-color:var(--forest);width:100%}button.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}input,select,textarea{width:100%}label{display:block;margin:12px 0 4px;font-weight:600}
+.row{display:flex;gap:var(--s1);flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:var(--s1)}
+.dog{text-align:left;padding:12px}.dog b{display:block}.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:22px;margin-bottom:6px;color:var(--ink)}
+.act{min-height:84px;display:grid;place-items:center;gap:2px}.act span{font-size:26px}
+.ring{--p:0;width:72px;height:72px;border-radius:50%;background:conic-gradient(var(--forest) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center}.ring i{width:54px;height:54px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-style:normal;font-weight:700}
+.ev{padding:10px 0;border-bottom:1px solid var(--line)}.ev:last-child{border:0}
+nav{position:fixed;inset:auto 0 0 0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}nav button{flex:1;border:0;background:none;min-height:56px;font-size:13px;border-radius:14px}nav button span{display:block;font-size:22px}nav button[aria-current=page]{background:var(--lav);color:#2a2236}
+dialog{border:0;border-radius:24px 24px 0 0;background:var(--card);color:var(--ink);width:100%;max-width:720px;margin:auto auto 0;padding:var(--s3)}dialog::backdrop{background:#0008}
+#toast{position:fixed;left:var(--s2);right:var(--s2);bottom:calc(92px + env(safe-area-inset-bottom));background:var(--forest);color:#fff;border-radius:16px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:688px;margin:auto}#toast button{min-height:40px;background:#fff2;color:#fff;border-color:#fff6}dialog{max-height:88dvh;overflow:auto}.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.chip{min-height:60px}.seg{display:flex;gap:8px;margin-top:12px}.seg button{flex:1}.x{min-width:52px;padding:0}button.link{border:0;background:none;text-decoration:underline;width:100%;margin-top:4px}summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600;margin-top:8px}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main id="v"></main><div id="toast" role="status" hidden></div>
+<dialog id="dlg" aria-labelledby="dt"><form id="f" method="dialog"></form></dialog>
+<nav aria-label="Main"></nav>
+<script src="config.js"></script>
+<script>
+const TZ='America/New_York',COLORS=['#A8B5A2','#D9CEE5','#D6B36A'],EMO=['🐕','🐶','🐾'];
+const DEFAULT_DOGS=[{id:'gunner',name:'Gunner',age:10,breed:'Pit Bull',weight:81,note:''},{id:'willow',name:'Willow',age:16,breed:'Dorgi',weight:22,note:''},{id:'huck',name:'Huckleberry',age:11,breed:'Shih Tzu/Dorgi mix',weight:22,note:''}];
+const MEALS=['Gunner|Breakfast','Gunner|Dinner','Willow|Breakfast','Huckleberry|Breakfast'];
+const APPETITE=['Ate everything','Ate most','Ate half','Ate very little','Refused food','Not observed'];
+const ACTS={Feed:{e:'🥣',o:APPETITE},Water:{e:'💧',o:['Refilled','Checked, full']},Bathroom:{e:'🌳',o:['Urinated','Bowel movement','Both','Neither','Not observed']},Walk:{e:'🦮',o:['Completed','Short','Declined']}};
+const CFG=(typeof window!=='undefined'&&window.MPC_CONFIG)||{},CLOUD=!!(CFG.url&&CFG.key);
+const CL={phase:CLOUD?'loading':'ready',msg:'',auth:null,hh:null,members:[],stale:false,at:0};
+let S={who:'Kaleb',sel:['gunner'],multi:false,tab:'Home',dogs:DEFAULT_DOGS,log:[],lastBackup:0};
+const str=(v,n)=>typeof v==='string'?v.slice(0,n):'',num=(v,hi)=>Number.isFinite(+v)?Math.min(hi,Math.max(0,+v)):0;
+const cleanDogs=a=>Array.isArray(a)&&a.length&&a.length<=20?a.filter(d=>d&&typeof d==='object').map(d=>({id:str(d.id,40).replace(/[^\w-]/g,'')||'dog'+Math.random().toString(36).slice(2,8),name:str(d.name,60)||'Dog',age:num(d.age,40),breed:str(d.breed,80),weight:num(d.weight,300),note:str(d.note,500)})):null;
+const cleanLog=a=>Array.isArray(a)?a.slice(0,20000).filter(r=>r&&typeof r==='object').map(r=>({id:str(r.id,100),batch:str(r.batch,100),dog:str(r.dog,40),evAt:Number.isFinite(+r.evAt)&&+r.evAt>0?+r.evAt:undefined,act:Object.keys(ACTS).includes(r.act)?r.act:'Other',meal:['Breakfast','Dinner','Snack'].includes(r.meal)?r.meal:undefined,outcome:str(r.outcome,220),notes:str(r.notes,2000),who:str(r.who,40),at:Number.isFinite(+r.at)?+r.at:Date.now(),void:r.void===true?true:undefined,voidAt:r.void===true&&Number.isFinite(+r.voidAt)?+r.voidAt:undefined})):[];
+if(CLOUD)try{S.lastBackup=num(JSON.parse(localStorage.getItem('mpc-prefs')||'{}').lastBackup,1e15)}catch{}
+if(!CLOUD)try{const x=JSON.parse(localStorage.getItem('mpc-demo')||'null');if(x&&typeof x==='object'){S.dogs=cleanDogs(x.dogs)||S.dogs;S.log=cleanLog(x.log);S.who=str(x.who,40).trim()||S.who;S.lastBackup=num(x.lastBackup,1e15)}}catch{}
+const persist=()=>{try{if(CLOUD)localStorage.setItem('mpc-prefs',JSON.stringify({lastBackup:S.lastBackup}));else localStorage.setItem('mpc-demo',JSON.stringify({dogs:S.dogs,log:S.log,who:S.who,lastBackup:S.lastBackup}));return true}catch{return false}};
+/* ---- Data layer. Two stores with the same shape; save() resolves only after the record is stored. ---- */
+const localStore={async save(rows){await new Promise(r=>setTimeout(r,250));const prev=S.log,have=new Set(prev.map(r=>r.id));S.log=[...rows.filter(r=>!have.has(r.id)),...prev];if(!persist()){S.log=prev;throw new Error('storage-full')}return rows},
+ async remove(batch){const prev=S.log;S.log=prev.filter(r=>r.batch!==batch);if(!persist()){S.log=prev;throw new Error('storage-full')}},
+ async voidRow(r){r.void=true;r.voidAt=Date.now();if(!persist()){delete r.void;delete r.voidAt;throw new Error('storage-full')}},
+ async updateDog(){if(!persist())throw new Error('storage-full')}};
+/* ---- Cloud mode (Supabase): sign-in, shared records, no household data kept on the device ---- */
+const AUTHKEY='mpc-auth',jwtSub=t=>{try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub}catch{return''}};
+const loadAuth=()=>{try{const a=JSON.parse(localStorage.getItem(AUTHKEY)||'null');return a&&typeof a.access==='string'&&typeof a.refresh==='string'&&a.uid?a:null}catch{return null}};
+const saveAuth=a=>{CL.auth=a;try{a?localStorage.setItem(AUTHKEY,JSON.stringify(a)):localStorage.removeItem(AUTHKEY)}catch{}};
+const sessionFrom=j=>({access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(+j.expires_in||3600)*1000,uid:(j.user&&j.user.id)||jwtSub(j.access_token),email:(j.user&&j.user.email)||(CL.auth&&CL.auth.email)||''});
+async function http(url,{method='GET',body,headers={},token}={}){let r;
+ try{r=await fetch(url,{method,headers:{apikey:CFG.key,'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)})}catch{throw Object.assign(new Error('offline'),{offline:true})}
+ const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch{}
+ if(!r.ok)throw Object.assign(new Error((j&&(j.message||j.msg||j.error_description||j.error))||('Request failed ('+r.status+')')),{status:r.status});return j}
+const gt=(path,body,token,method='POST')=>http(CFG.url+'/auth/v1/'+path,{method,body,token});
+let refreshing=null;
+function refreshSession(){if(refreshing)return refreshing;refreshing=(async()=>{try{const j=await gt('token?grant_type=refresh_token',{refresh_token:CL.auth.refresh});saveAuth(sessionFrom(j));return CL.auth.access}catch(e){if(!e.offline){saveAuth(null);CL.phase='signin';CL.msg='Please sign in again.';render()}throw e}finally{refreshing=null}})();return refreshing}
+async function authToken(){const a=CL.auth;if(!a)throw Object.assign(new Error('Signed out'),{status:401});return a.exp-Date.now()>60000?a.access:refreshSession()}
+async function rest(path,opts={}){const tok=await authToken();try{return await http(CFG.url+'/rest/v1/'+path,{...opts,token:tok})}catch(e){if(e.status===401&&!opts._r){await refreshSession();return rest(path,{...opts,_r:1})}throw e}}
+const mixId=(a,b)=>{const x=a.replace(/-/g,''),y=b.replace(/-/g,'');let o='';for(let i=0;i<32;i++)o+=((parseInt(x[i],16)||0)^(parseInt(y[i],16)||0)).toString(16);return o.slice(0,8)+'-'+o.slice(8,12)+'-'+o.slice(12,16)+'-'+o.slice(16,20)+'-'+o.slice(20)};
+const rowId=(b,d)=>CLOUD?mixId(b,d):b+d;
+const toDb=r=>({id:r.id,household_id:CL.hh.id,dog_id:r.dog,caregiver_id:CL.auth.uid,client_event_id:r.batch,activity:r.act,outcome:r.outcome.slice(0,200),details:r.meal?{meal:r.meal}:{},notes:r.notes||null,occurred_at:new Date(r.evAt||r.at).toISOString()});
+const EVSEL='care_events?select=id,dog_id,caregiver_id,client_event_id,activity,outcome,details,notes,occurred_at,created_at&order=occurred_at.desc&household_id=eq.';
+async function fetchEvents(hid,limit){if(limit)return rest(EVSEL+hid+'&limit='+limit);const all=[];for(let off=0;;off+=1000){const p=await rest(EVSEL+hid+'&limit=1000&offset='+off);all.push(...p);if(p.length<1000)return all}}
+function mapEvents(evs,voids,members){const names=Object.fromEntries(members.map(m=>[m.user_id,m.display_name])),vm=new Map(voids.map(v=>[v.event_id,Date.parse(v.created_at)]));
+ return cleanLog(evs.map(e=>{const at=Date.parse(e.created_at),oc=Date.parse(e.occurred_at);return{id:e.id,batch:e.client_event_id,dog:e.dog_id,act:e.activity,meal:e.details&&e.details.meal,outcome:e.outcome,notes:e.notes||'',who:names[e.caregiver_id]||'Caregiver',at,evAt:Math.abs(oc-at)>60000?oc:undefined,void:vm.has(e.id)||undefined,voidAt:vm.get(e.id)}}))}
+const mapDogs=ds=>cleanDogs(ds.map(d=>({id:d.id,name:d.name,age:d.birth_year?new Date().getFullYear()-d.birth_year:0,breed:d.breed||'',weight:+d.weight_lbs||0,note:d.care_notes||''})));
+async function loadAll(first,full){const uid=CL.auth.uid,mine=await rest('household_members?select=household_id,display_name,role&user_id=eq.'+uid);
+ if(!mine.length){CL.hh=null;CL.phase='household';render();return}
+ const hid=mine[0].household_id;CL.hh={id:hid,role:mine[0].role};S.who=str(mine[0].display_name,40)||'You';
+ let [members,dogs,evs,voids]=await Promise.all([rest('household_members?select=user_id,display_name,role&household_id=eq.'+hid),rest('dogs?select=*&order=created_at.asc&household_id=eq.'+hid),fetchEvents(hid,full?0:500),rest('event_corrections?select=event_id,created_at&new_values->>void=eq.true&order=created_at.desc&limit=1000')]);
+ if(!dogs.length){const y=new Date().getFullYear();await rest('dogs',{method:'POST',headers:{Prefer:'return=minimal'},body:DEFAULT_DOGS.map(d=>({household_id:hid,name:d.name,birth_year:y-d.age,breed:d.breed,weight_lbs:d.weight}))});dogs=await rest('dogs?select=*&order=created_at.asc&household_id=eq.'+hid)}
+ CL.members=members.map(m=>({user_id:m.user_id,display_name:str(m.display_name,40),role:m.role}));S.dogs=mapDogs(dogs)||[];S.log=mapEvents(evs,voids,members);
+ S.sel=S.sel.filter(id=>S.dogs.some(d=>d.id===id));if(!S.sel.length&&S.dogs.length)S.sel=[S.dogs[0].id];
+ CL.stale=false;CL.at=Date.now();CL.phase='ready';if(first)render()}
+const cloudStore={async save(rows){await rest('care_events?on_conflict=household_id,client_event_id,dog_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:rows.map(toDb)});const have=new Set(S.log.map(r=>r.id));S.log=[...rows.filter(r=>!have.has(r.id)),...S.log];return rows},
+ async remove(batch){await Promise.all(S.log.filter(r=>r.batch===batch&&!r.void).map(cloudStore.voidRow))},
+ async voidRow(r){await rest('event_corrections',{method:'POST',headers:{Prefer:'return=minimal'},body:{event_id:r.id,corrected_by:CL.auth.uid,previous:{void:false},new_values:{void:true},reason:'Voided in app'}});r.void=true;r.voidAt=Date.now()},
+ async updateDog(d){await rest('dogs?id=eq.'+d.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:{weight_lbs:d.weight,care_notes:d.note||null}})}};
+const store=CLOUD?cloudStore:localStore;
+const errText=e=>e.offline?'No connection. Check your internet and try again.':str(e.message,200)||'Something went wrong. Try again.';
+async function bootData(){CL.phase='loading';render();try{await loadAll(true)}catch(e){if(CL.phase==='signin')return;CL.phase='error';CL.msg=errText(e);render()}}
+async function startCloud(){const p=new URLSearchParams(location.hash.slice(1));let kind='';
+ if(p.get('access_token')&&p.get('refresh_token')){const t=p.get('access_token');saveAuth({access:t,refresh:p.get('refresh_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000,uid:jwtSub(t),email:''});kind=p.get('type')||'';try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
+ else{const a=loadAuth();if(a)CL.auth=a}
+ if(!CL.auth){CL.phase='signin';render();return}
+ if(kind==='recovery'){CL.phase='recovery';render();return}
+ await bootData()}
+async function refreshCloud(){if(!CLOUD||CL.phase!=='ready')return;try{await loadAll()}catch(e){if(e.offline||e.status>=500)CL.stale=true}render()}
+if(CLOUD){setInterval(()=>{if(!document.hidden&&!document.querySelector('#dlg').open)refreshCloud()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCloud()})}
+const saveDog=d=>store.updateDog(d).catch(e=>toast(e.message==='storage-full'?'Storage is full. Nothing was changed.':'Not saved. '+errText(e)));
+async function signOutCloud(){const t=CL.auth&&CL.auth.access;saveAuth(null);S.dogs=[];S.log=[];CL.hh=null;CL.members=[];CL.phase='signin';CL.msg='';render();if(t)http(CFG.url+'/auth/v1/logout',{method:'POST',token:t}).catch(()=>{})}
+function authView(){const msg=h('p',{id:'amsg',role:'status',class:'mute'},CL.msg||''),say=m=>{msg.textContent=m},title=h('h1',{},'Mason Pet Care'),tag=h('p',{class:'mute'},'Little moments. Lots of love.');
+ const guard=fn=>async e=>{e&&e.preventDefault&&e.preventDefault();const bs=[...document.querySelectorAll('#v button')];bs.forEach(b=>b.disabled=true);say('');try{await fn()}catch(x){say(errText(x))}finally{bs.forEach(b=>b.disabled=false)}};
+ if(CL.phase==='loading')return h('div',{},title,h('p',{class:'mute',role:'status'},'Loading your records…'));
+ if(CL.phase==='error')return h('div',{},title,h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Can’t load your records'),h('p',{class:'mute',role:'alert'},CL.msg),h('button',{class:'p',onclick:()=>bootData()},'Try again'),h('button',{class:'link',onclick:signOutCloud},'Sign out')));
+ if(CL.phase==='recovery'){const np=h('input',{id:'np',type:'password',autocomplete:'new-password',required:'',minlength:'10',maxlength:'72'});
+  return h('div',{},title,h('form',{class:'card',style:'margin-top:16px',onsubmit:guard(async()=>{if(np.value.length<10){say('Use at least 10 characters.');return}await gt('user',{password:np.value},CL.auth.access,'PUT');await bootData()})},h('h2',{},'Choose a new password'),h('label',{for:'np'},'New password (at least 10 characters)'),np,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Save password'),msg))}
+ if(CL.phase==='household'){const hn=h('input',{id:'hn',maxlength:'80',value:'Mason household',required:''}),mn=h('input',{id:'mn',maxlength:'40',required:'',autocomplete:'given-name'});
+  return h('div',{},title,h('form',{class:'card',style:'margin-top:16px',onsubmit:guard(async()=>{await rest('rpc/create_household',{method:'POST',body:{hname:hn.value.trim(),my_name:mn.value.trim()}});await loadAll(true)})},h('h2',{},'Set up your household'),h('p',{class:'mute'},'You will be the owner and can add other caregivers later. Gunner, Willow and Huckleberry are added for you.'),h('label',{for:'hn'},'Household name'),hn,h('label',{for:'mn'},'Your name (shown on records)'),mn,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Create household'),msg),
+   h('section',{class:'card'},h('h2',{},'Joining an existing household?'),h('p',{class:'mute'},'Ask the owner to add '+(CL.auth&&CL.auth.email||'your email')+' from More, Household. Then reopen this page.'),h('button',{onclick:()=>bootData()},'Check again'),h('button',{class:'link',onclick:signOutCloud},'Sign out')))}
+ const em=h('input',{id:'em',type:'email',autocomplete:'username',required:'',maxlength:'254'}),pw=h('input',{id:'pw',type:'password',autocomplete:'current-password',required:'',minlength:'8',maxlength:'72'});
+ return h('div',{},title,tag,h('form',{class:'card',style:'margin-top:16px',onsubmit:guard(async()=>{const j=await gt('token?grant_type=password',{email:em.value.trim(),password:pw.value});saveAuth(sessionFrom(j));await bootData()})},h('h2',{},'Sign in'),h('label',{for:'em'},'Email'),em,h('label',{for:'pw'},'Password'),pw,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Sign in'),
+  h('button',{type:'button',style:'width:100%;margin-top:8px',onclick:guard(async()=>{if(!em.value.trim()||pw.value.length<10){say('Enter your email and a password of at least 10 characters, then tap Create account.');return}const j=await gt('signup',{email:em.value.trim(),password:pw.value});if(j&&j.access_token){saveAuth(sessionFrom(j));await bootData()}else say('Check your email for a confirmation link, then sign in.')})},'Create account'),
+  h('button',{type:'button',class:'link',onclick:guard(async()=>{if(!em.value.trim()){say('Enter your email first.');return}await gt('recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em.value.trim()});say('If that email has an account, a reset link is on its way.')})},'Forgot password?'),msg))}
+function cloudCards(){const add=(()=>{const ae=h('input',{id:'ae',type:'email',maxlength:'254',autocomplete:'off'}),an=h('input',{id:'an',maxlength:'40'}),m=h('p',{id:'amsg2',role:'status',class:'mute'});
+  return h('form',{onsubmit:async e=>{e.preventDefault();m.textContent='';try{await rest('rpc/add_member_by_email',{method:'POST',body:{h:CL.hh.id,member_email:ae.value.trim(),dname:an.value.trim()}});await loadAll();render();$('#amsg2')&&($('#amsg2').textContent='Added.')}catch(x){m.textContent=x.message&&/no account/.test(x.message)?'No account with that email yet. Ask them to create one first.':errText(x)}}},h('label',{for:'ae'},'Add a caregiver by email'),ae,h('label',{for:'an'},'Their name (shown on records)'),an,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Add caregiver'),h('p',{class:'mute'},'They need to create an account on the sign-in screen first.'),m)})();
+ return [h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Account'),h('p',{},'Signed in as '+(CL.auth&&CL.auth.email||'')),h('p',{class:'mute'},'Shown on records as '+S.who+(CL.hh&&CL.hh.role==='owner'?' (owner)':'')),h('button',{style:'width:100%',onclick:signOutCloud},'Sign out')),
+  h('section',{class:'card'},h('h2',{},'Household'),h('ul',{},...CL.members.map(m=>h('li',{},m.display_name+(m.role==='owner'?' (owner)':'')))),CL.hh&&CL.hh.role==='owner'?add:h('p',{class:'mute'},'Ask a household owner to add more caregivers.'))]}
+const $=s=>document.querySelector(s),h=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x.startsWith('on'))e[x]=y;else if(y===false||y==null)continue;else e.setAttribute(x,y===true?'':y)}e.append(...k.flat().filter(v=>v!=null));return e};
+const day=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:TZ}),time=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
+const dn=id=>S.dogs.find(d=>d.id===id)?.name||id;
+const evOf=r=>r.evAt||r.at,byTime=()=>[...S.log].sort((a,b)=>evOf(b)-evOf(a));
+const today=()=>S.log.filter(r=>!r.void&&day(evOf(r))===day(Date.now()));
+function etToMs(s){const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(s||'');if(!m)return NaN;const g=Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]);
+ const off=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'}).formatToParts(new Date(t)).map(x=>[x.type,x.value]));return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-Math.floor(t/1000)*1000};
+ let t=g-off(g);t=g-off(t);return t}
+const fedTxt=id=>{const r=byTime().find(x=>!x.void&&x.act==='Feed'&&x.dog===id&&day(evOf(x))===day(Date.now()));return r?'Fed '+time(evOf(r)):'Not fed yet'};const nowMeal=()=>new Date().toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',hourCycle:'h23'})<14?'Breakfast':'Dinner';
+function home(){const meals=today().filter(r=>r.act==='Feed');const done=MEALS.filter(m=>{const[d,ml]=m.split('|');return meals.some(r=>dn(r.dog)===d&&r.meal===ml)}).length;
+ const v=h('div',{},h('h1',{},'Hello, '+S.who),h('p',{class:'mute'},new Date().toLocaleDateString('en-US',{timeZone:TZ,weekday:'long',month:'long',day:'numeric'})+' · Little moments. Lots of love.'),
+ nudge(),h('section',{class:'card',style:'margin-top:16px'},h('div',{class:'row'},h('div',{class:'ring',style:`--p:${done*25}`},h('i',{},done+'/4')),h('div',{},h('h2',{},'Today’s meals logged'),h('p',{class:'mute'},MEALS.map(m=>(meals.some(r=>dn(r.dog)+'|'+r.meal===m)?'✓ ':'○ ')+m.replace('|',' ')).join(' · '),h('br'),'Logged means served, not necessarily eaten.')))),
+ h('section',{class:'card'},h('h2',{},'Who is this for?'),h('div',{class:'grid'},S.dogs.map((d,i)=>h('button',{class:'dog'+(S.sel.includes(d.id)?' on':''),'aria-pressed':String(S.sel.includes(d.id)),onclick:()=>{S.sel=S.multi?(S.sel.includes(d.id)?S.sel.filter(x=>x!==d.id):[...S.sel,d.id]):[d.id];render()}},h('div',{class:'av',style:`background:${COLORS[i%3]}`},EMO[i%3]),h('b',{},d.name),h('span',{class:'mute',style:'color:inherit;opacity:.8'},d.age+' yr · '+d.weight+' lb'),h('span',{style:'display:block;font-size:14px;margin-top:2px'},fedTxt(d.id))))),h('div',{class:'row',style:'margin-top:8px;align-items:stretch'},h('button',{style:'flex:1','aria-pressed':String(S.multi),class:S.multi?'on':'',onclick:()=>{S.multi=!S.multi;if(!S.multi&&S.sel.length>1)S.sel=[S.sel[0]];render()}},'Choose several'),h('button',{style:'flex:1','aria-pressed':String(S.sel.length===S.dogs.length),onclick:()=>{S.sel=S.dogs.map(d=>d.id);S.multi=true;render()}},'All dogs'))),
+ h('section',{class:'card'},h('h2',{},'Quick care'),h('div',{class:'grid'},Object.entries(ACTS).map(([a,c])=>h('button',{class:'act',onclick:()=>openAct(a)},h('span',{},c.e),a)))),
+ h('section',{class:'card'},h('h2',{},'Recent activity'),...recent(5)));return v}
+function recent(n){const r=byTime().slice(0,n);return r.length?r.map(x=>ev(x)):[h('p',{class:'mute'},'Nothing logged yet. Pick a dog and tap a quick action.')]}
+const ev=(r,full)=>{let armed=false,bt;return h('div',{class:'ev'},h('b',{style:r.void?'text-decoration:line-through;opacity:.7':''},dn(r.dog)+' · '+r.act+(r.meal?' ('+r.meal+')':'')+' · '+r.outcome),r.notes?h('p',{class:'mute'},r.notes):null,h('p',{class:'mute'},r.who+' · '+time(evOf(r))+' '+day(evOf(r))+(r.evAt&&Math.abs(r.evAt-r.at)>60000?' · entered '+time(r.at):'')+(CLOUD?'':' · saved on this device')),r.void?h('p',{class:'mute'},'Voided '+time(r.voidAt)+' '+day(r.voidAt)):null,
+ full&&!r.void?(bt=h('button',{style:'margin-top:6px',onclick:()=>{if(!armed){armed=true;bt.textContent='Tap again to void';setTimeout(()=>{armed=false;bt.textContent='Void'},4000)}else{store.voidRow(r).then(render).catch(x=>{toast(x.message==='storage-full'?'Storage is full. Nothing was changed.':'Could not void. '+errText(x));render()})}}},'Void')):null)};
+function openAct(a){if(!S.sel.length){toast('Choose at least one dog first.');return}
+ const dlg=$('#dlg'),f=$('#f'),c=ACTS[a];let meal=nowMeal(),pick=c.o[0],per=false,okDup=false,busy=false,note='',oth='',when='',sub=null;
+ const warn=h('p',{class:'mute',role:'alert',hidden:true});
+ const say=(m,btn)=>{warn.replaceChildren(m,...(btn?[h('br'),btn]:[]));warn.hidden=false};
+ const choose=o=>{pick=o;if(o==='Other'){draw();$('#oth').focus();return}f.requestSubmit()};
+ function draw(){warn.hidden=true;const P=[];
+  P.push(h('div',{class:'row',style:'justify-content:space-between;flex-wrap:nowrap'},h('h2',{id:'dt',style:'margin:0'},a+' · '+S.sel.map(dn).join(', ')),h('button',{type:'button',class:'x','aria-label':'Close',onclick:()=>dlg.close()},'✕')));
+  if(a==='Feed')P.push(h('div',{class:'seg',role:'group','aria-label':'Meal'},['Breakfast','Dinner','Snack'].map(m=>h('button',{type:'button',class:m===meal?'on':'','aria-pressed':String(m===meal),onclick:()=>{meal=m;draw()}},m))));
+  if(per){S.sel.forEach(id=>P.push(h('label',{for:'o-'+id},dn(id)),h('select',{id:'o-'+id},c.o.concat('Other').map(o=>h('option',{selected:o===pick},o)))));P.push(h('label',{for:'oth'},'If Other, describe (applies to every dog set to Other)'),h('input',{id:'oth',maxlength:'200',value:oth,oninput:e=>oth=e.target.value}))}
+  else{P.push(h('div',{class:'chips',role:'group','aria-label':'Outcome'},c.o.concat('Other').map(o=>h('button',{type:'button',class:'chip'+(pick===o&&o==='Other'?' on':''),onclick:()=>choose(o)},o))));
+   if(pick==='Other')P.push(h('label',{for:'oth'},'Describe'),h('input',{id:'oth',maxlength:'200',value:oth,oninput:e=>oth=e.target.value}))}
+  if(per||pick==='Other')P.push(h('button',{class:'p',type:'submit',id:'sv',style:'margin-top:12px'},'Save '+a.toLowerCase()));
+  if(S.sel.length>1)P.push(h('button',{type:'button',class:'link',onclick:()=>{per=!per;draw()}},per?'Same outcome for all':'Different outcome for each dog'));
+  const wi=h('input',{id:'when',type:'datetime-local',value:when,oninput:e=>when=e.target.value});const ta=h('textarea',{id:'nt',rows:2,'aria-label':'Notes',maxlength:'2000',oninput:e=>note=e.target.value});ta.value=note;
+  P.push(h('details',note||when?{open:true}:{},h('summary',{},'Add a note or change the time'),h('label',{for:'when'},'It happened at (Eastern time; leave blank for now)'),wi,ta),warn);f.replaceChildren(...P)}
+ f.onsubmit=async e=>{e.preventDefault();if(busy)return;const m=a==='Feed'?meal:undefined;
+  const o=per?S.sel.map(id=>$('#o-'+id).value):S.sel.map(()=>pick);
+  if(o.includes('Other')&&!oth.trim()){say('Describe the Other response.');return}
+  const at=Date.now();let ms;if(when){ms=etToMs(when);if(!(ms>0)){say('Enter a valid time.');return}if(ms>at+60000){say('That time is in the future. Pick a time that has already happened.');return}if(Math.abs(ms-at)<=60000)ms=undefined}
+  const sig=JSON.stringify([S.sel,o,m,oth.trim(),note,ms]);if(!sub||sub.sig!==sig)sub={sig,batch:crypto.randomUUID()};const batch=sub.batch;
+  const ed=day(ms||at),dup=a==='Feed'&&m!=='Snack'?S.sel.filter(id=>S.log.some(r=>!r.void&&r.act==='Feed'&&r.dog===id&&r.meal===m&&r.batch!==batch&&day(evOf(r))===ed)):[];
+  if(dup.length&&!okDup){say(dup.map(dn).join(', ')+' already has '+m.toLowerCase()+' logged for that day.',h('button',{type:'button',class:'p',style:'margin-top:8px',onclick:()=>{okDup=true;f.requestSubmit()}},'Add extra feeding'));return}
+  busy=true;
+  try{const rows=S.sel.map((id,i)=>({id:rowId(batch,id),batch,dog:id,act:a,meal:m,outcome:o[i]==='Other'?'Other: '+oth.trim():o[i],notes:note,who:S.who,at,evAt:ms}));await store.save(rows);warn.hidden=true;dlg.close();navigator.vibrate?.(15);toast(a+' saved for '+S.sel.map(dn).join(', ')+'.',()=>store.remove(batch).then(render).catch(()=>{toast('Could not undo. Use Void in History.');render()}));render()}
+  catch(x){busy=false;if(x.status===401){dlg.close();return}say(x.message==='storage-full'?'This device is out of storage, so nothing was saved. Download a backup from More.':x.offline?'You are offline, so nothing was saved. Reconnect, then tap an outcome again.':'Not confirmed. Tap an outcome again to retry; it will not be saved twice.')}};
+ draw();dlg.showModal();f.querySelector('.chip,select')?.focus()}
+let tt;function toast(m,undo){const t=$('#toast');t.replaceChildren(h('span',{},m),...(undo?[h('button',{onclick:()=>{undo();t.hidden=true}},'Undo')]:[]));t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
+function historyTab(){const n=S.histN||100,all=byTime();return h('div',{},h('h1',{},'History'),h('section',{class:'card',style:'margin-top:16px'},...(all.length?all.slice(0,n).map(x=>ev(x,true)):[h('p',{class:'mute'},'No entries yet.')]),all.length>n?h('button',{style:'width:100%;margin-top:8px',onclick:()=>{S.histN=n+100;render()}},'Show 100 more'):null,CLOUD&&S.log.length>=500?h('p',{class:'mute'},'Showing the most recent 500 records. Download the CSV for everything.'):null))}
+const VERSION='0.1.0';
+const etStr=ms=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute};
+const csvCell=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+function toCsv(){const head=['Event time (Eastern)','Entered (Eastern)','Dog','Activity','Meal','Outcome','Notes','Caregiver','Status'];return [head,...byTime().map(r=>[etStr(evOf(r)),etStr(r.at),dn(r.dog),r.act,r.meal||'',r.outcome,r.notes||'',r.who,r.void?'Voided':'Recorded'])].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'}
+const backupObj=()=>({app:'mason-pet-care',version:1,exported:Date.now(),who:S.who,dogs:S.dogs,log:S.log});
+function mergeBackup(x){if(!x||typeof x!=='object'||x.app!=='mason-pet-care'||x.version!==1||!Array.isArray(x.log))throw Error('This file is not a Mason Pet Care backup.');
+ const prevLog=S.log,prevDogs=S.dogs,have=new Set(S.log.map(r=>r.id)),add=cleanLog(x.log).filter(r=>r.id&&!have.has(r.id)),ids=new Set(S.dogs.map(d=>d.id));
+ S.dogs=[...S.dogs,...(cleanDogs(x.dogs)||[]).filter(d=>!ids.has(d.id))];S.log=[...add,...S.log];if(!persist()){S.log=prevLog;S.dogs=prevDogs;throw Error('This device is out of storage.')}return add.length}
+function markBackup(){S.lastBackup=Date.now();persist()}
+function download(name,type,text){const f=typeof File==='function'?new File([text],name,{type}):null;if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{});return}
+ const u=URL.createObjectURL(new Blob([text],{type})),a=h('a',{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+async function doBackup(){if(CLOUD){try{await loadAll(false,true)}catch(e){toast('Could not download all records. '+errText(e));return}}
+ download('mason-pet-care-backup-'+new Date().toLocaleDateString('en-CA',{timeZone:TZ})+'.json','application/json',JSON.stringify(backupObj()));markBackup();render()}
+function nudge(){return S.log.length&&Date.now()-S.lastBackup>14*864e5?h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Back up your records'),h('p',{class:'mute'},CLOUD?'Free Supabase projects have no automatic backups.':'They are stored only on this device.'),h('button',{class:'p',onclick:doBackup},'Download backup')):null}
+function restore(e){const f=e.target.files[0];if(!f)return;const say=m=>{render();$('#bmsg').textContent=m};if(f.size>10e6){say('That file is too large.');return}
+ const r=new FileReader();r.onload=()=>{try{const n=mergeBackup(JSON.parse(r.result));say('Restored '+n+' new record'+(n===1?'':'s')+'. Nothing existing was changed.')}catch(x){say(x.message||'Could not read that file.')}};r.onerror=()=>say('Could not read that file.');r.readAsText(f)}
+async function exportCsv(){if(CLOUD){try{await loadAll(false,true)}catch(e){toast('Could not download all records. '+errText(e));return}}download('mason-pet-care-records.csv','text/csv',toCsv())}
+function recordsCard(lb){return CLOUD?h('section',{class:'card'},h('h2',{},'Records and backup'),h('p',{class:'mute'},'Records are stored in your Supabase database and shared by every caregiver. Free projects have no automatic backups, so download one every few weeks. Last backup from this device: '+lb+'.'),h('button',{class:'p',onclick:doBackup},'Download backup'),h('button',{style:'width:100%;margin-top:8px',onclick:exportCsv},'Download records (CSV)')):
+ h('section',{class:'card'},h('h2',{},'Records and backup'),h('p',{class:'mute'},S.log.length+' record'+(S.log.length===1?'':'s')+' stored on this device only. Last backup: '+lb+'.'),
+  h('button',{class:'p',onclick:doBackup},'Download backup'),h('button',{style:'width:100%;margin-top:8px',onclick:exportCsv},'Download records (CSV)'),
+  h('label',{for:'restore'},'Restore from a backup file'),h('input',{id:'restore',type:'file',accept:'.json,application/json',onchange:restore}),h('p',{class:'mute'},'Restoring adds missing records and dogs. It never deletes or overwrites what is already here.'),h('p',{id:'bmsg',role:'status',class:'mute'}))}
+function more(){const lb=S.lastBackup?new Date(S.lastBackup).toLocaleDateString('en-US',{timeZone:TZ,month:'short',day:'numeric',year:'numeric'}):'never';
+ return h('div',{},h('h1',{},'More'),
+ ...(CLOUD?cloudCards():[h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Caregiver'),h('label',{for:'who'},'Your name'),h('input',{id:'who',maxlength:'40',value:S.who,onchange:e=>{S.who=str(e.target.value,40).trim()||'Kaleb';persist();render()}}))]),
+ h('h2',{style:'margin-top:24px'},'Dog profiles'),
+ S.dogs.map((d,i)=>h('section',{class:'card'},h('h2',{},d.name),h('label',{for:'w'+i},'Weight (lb)'),h('input',{id:'w'+i,type:'number',min:'0',max:'300',value:d.weight,onchange:e=>{const v=parseFloat(e.target.value);if(v>0)d.weight=Math.min(300,v);else e.target.value=d.weight;saveDog(d)}}),h('label',{for:'n'+i},'Feeding and care notes'),h('textarea',{id:'n'+i,rows:2,maxlength:'500',placeholder:'Food, portions, conditions',onchange:e=>{d.note=str(e.target.value,500);saveDog(d)}},d.note))),
+ recordsCard(lb),
+ h('section',{class:'card'},h('h2',{},'Help'),h('ul',{},...['Tap a dog, tap an action, tap the outcome. Use Choose several or All dogs for groups.','Add a note or change the time records something that happened earlier.','A logged meal means food was served. The outcome shows how much was eaten.','Made a mistake? Undo shows for 6 seconds after saving. Later, open History and tap Void. Voided entries stay visible, struck through.',(CLOUD?'Records are shared by every caregiver and stored in your Supabase database. Download a backup every few weeks.':'Records live only on this device. Download a backup regularly.'),'This app keeps your observations. It does not diagnose or replace your vet. For urgent symptoms such as trouble breathing, collapse, a seizure or severe pain, call your vet or an emergency clinic right away.'].map(t=>h('li',{},t)))),
+ h('p',{class:'mute'},'Mason Pet Care '+VERSION+' · Little moments. Lots of love.'))}
+const TABS={Home:['🏠',home],History:['🕘',historyTab],More:['⋯',more]};
+function render(){const v=$('#v'),nav=$('nav');
+ if(CLOUD&&CL.phase!=='ready'){nav.hidden=true;v.replaceChildren(authView());return}
+ nav.hidden=false;const page=TABS[S.tab][1]();
+ if(CLOUD&&CL.stale)v.replaceChildren(h('p',{class:'mute',role:'status',style:'background:var(--lav);color:#2a2236;border-radius:12px;padding:10px 14px'},'Can’t reach the server. Showing records from '+time(CL.at)+'. New entries can’t be saved until you’re back online.'),page);else v.replaceChildren(page);
+ nav.replaceChildren(...Object.entries(TABS).map(([t,[e]])=>h('button',{'aria-current':S.tab===t?'page':null,onclick:()=>{S.tab=t;render();scrollTo(0,0)}},h('span',{},e),t)))}
+if(CLOUD)startCloud();else render();try{navigator.storage?.persist?.()}catch{}
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>

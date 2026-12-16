@@ -1,0 +1,15 @@
+const fs=require('fs'),path=require('path');const root=path.join(__dirname,'..');
+let pass=0,fail=0;const ok=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
+const files=[];(function w(d){for(const f of fs.readdirSync(d)){if(['node_modules','.git'].includes(f))continue;const p=path.join(d,f);fs.statSync(p).isDirectory()?w(p):files.push(p)}})(root);
+const text=f=>{try{return fs.readFileSync(f,'utf8')}catch{return''}};
+const hits=re=>files.filter(f=>!f.endsWith('secrets.test.js')&&re.test(text(f)));
+ok('no Stripe-style secret keys',!hits(/sk_(live|test)_[A-Za-z0-9]{10,}/).length);
+ok('no JWT-style tokens (Supabase keys)',!hits(/eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\./).length);
+ok('no Supabase secret keys (sb_secret_ or service_role JWT) in the repo',!hits(/sb_secret_[A-Za-z0-9_-]{10,}/).length);
+ok('config.js holds only a publishable key',/sb_publishable_/.test(text(path.join(root,'app/config.js')))&&!/sb_secret_|service_role/.test(text(path.join(root,'app/config.js'))));
+ok('no private keys',!hits(/-----BEGIN [A-Z ]*PRIVATE KEY-----/).length);
+ok('no real .env file in the repo',!files.some(f=>/(^|\/)\.env(\.local)?$/.test(f)));
+ok('.gitignore excludes .env and node_modules',/^\.env$/m.test(text(path.join(root,'.gitignore')))&&/node_modules/.test(text(path.join(root,'.gitignore'))));
+ok('service_role key is never referenced by front-end code',!files.filter(f=>f.includes(path.sep+'app'+path.sep)).some(f=>/service_role/i.test(text(f))));
+ok('.env.example holds placeholders only',/YOUR/.test(text(path.join(root,'.env.example')))&&!/eyJ/.test(text(path.join(root,'.env.example'))));
+console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);

@@ -1,0 +1,94 @@
+-- Mason Pet Care schema v3 (Postgres / Supabase).
+-- Verified two ways: tests/rls.test.js (local Postgres) and a 40-check attack test run on the hosted project (docs/SECURITY.md).
+create table households(id uuid primary key default gen_random_uuid(), name text not null check (char_length(name) between 1 and 80), time_zone text not null default 'America/New_York', created_at timestamptz not null default now());
+create table household_members(household_id uuid references households on delete cascade, user_id uuid references auth.users on delete cascade, display_name text not null check (char_length(display_name) between 1 and 40), avatar text, role text not null default 'caregiver' check (role in ('owner','caregiver')), primary key(household_id,user_id));
+create table dogs(id uuid primary key default gen_random_uuid(), household_id uuid not null references households on delete cascade, name text not null check (char_length(name) between 1 and 60), birth_year int check (birth_year between 1980 and 2100), breed text check (char_length(breed)<=80), weight_lbs numeric check (weight_lbs between 0 and 300), conditions text[] not null default '{}', photo_path text, archived boolean not null default false, care_notes text check (char_length(care_notes)<=500), created_at timestamptz not null default now(), unique(household_id,id));
+create table feeding_plans(id uuid primary key default gen_random_uuid(), dog_id uuid not null references dogs on delete cascade, meal text not null check (meal in ('Breakfast','Dinner','Snack')), food text not null check (char_length(food)<=200), portion text check (char_length(portion)<=100), active boolean not null default true);
+create table care_events(
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households on delete cascade,
+  dog_id uuid not null,
+  caregiver_id uuid not null references auth.users,
+  client_event_id uuid not null,
+  activity text not null check (activity in ('Feed','Water','Bathroom','Walk','Medication','Comfort','Behavior','Mobility','Grooming','Memory','Other')),
+  outcome text not null check (char_length(outcome) between 1 and 200), outcome_other text check (char_length(outcome_other)<=200),
+  details jsonb not null default '{}' check (octet_length(details::text)<=8192), notes text check (char_length(notes)<=2000),
+  occurred_at timestamptz not null default now(), created_at timestamptz not null default now(),
+  unique (household_id, client_event_id, dog_id),
+  foreign key (household_id, dog_id) references dogs(household_id, id));  -- a dog must belong to the event's household
+create table event_corrections(id uuid primary key default gen_random_uuid(), event_id uuid not null references care_events, corrected_by uuid not null references auth.users, previous jsonb not null, new_values jsonb not null, reason text check (char_length(reason)<=500), created_at timestamptz not null default now());
+create table audit_log(id bigserial primary key, household_id uuid, actor uuid, table_name text not null, action text not null, row_id text, old_row jsonb, at timestamptz not null default now());
+create index on care_events(household_id, occurred_at desc); create index on care_events(dog_id); create index on household_members(user_id);
+create index on care_events(caregiver_id); create index on care_events(household_id, dog_id); create index on event_corrections(event_id); create index on event_corrections(corrected_by); create index on feeding_plans(dog_id);
+
+create schema private;
+revoke all on schema private from public, anon; grant usage on schema private to authenticated;
+-- Helpers live in a schema the public API does not expose.
+create function private.is_member(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from household_members where household_id=h and user_id=auth.uid()) $$;
+create function private.is_owner(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from household_members where household_id=h and user_id=auth.uid() and role='owner') $$;
+create function create_household(hname text, my_name text) returns uuid language plpgsql security definer set search_path=public as $$ declare h uuid; begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  insert into households(name) values(hname) returning id into h;
+  insert into household_members(household_id,user_id,display_name,role) values(h,auth.uid(),my_name,'owner'); return h; end $$;
+create function add_member_by_email(h uuid, member_email text, dname text) returns void language plpgsql security definer set search_path=public as $$ declare u uuid; begin
+  if not private.is_owner(h) then raise exception 'owners only'; end if;
+  select id into u from auth.users where lower(email)=lower(trim(member_email));
+  if u is null then raise exception 'no account with that email yet'; end if;
+  insert into household_members(household_id,user_id,display_name) values(h,u,dname); end $$;
+create function guard_event() returns trigger language plpgsql set search_path=public as $$ begin
+  new.created_at:=now();                                   -- submission time is always server time
+  if new.occurred_at > now() + interval '5 minutes' then raise exception 'event time is in the future'; end if; return new; end $$;
+create trigger care_events_guard before insert on care_events for each row execute function guard_event();
+create function keep_household() returns trigger language plpgsql set search_path=public as $$ begin raise exception 'household cannot be changed'; end $$;
+create trigger dogs_keep_household before update on dogs for each row when (old.household_id is distinct from new.household_id) execute function keep_household();
+create function audit() returns trigger language plpgsql security definer set search_path=public as $$ declare r jsonb; begin
+  r:=to_jsonb(case when tg_op='INSERT' then new else old end);
+  insert into audit_log(household_id,actor,table_name,action,row_id,old_row) values((r->>'household_id')::uuid,auth.uid(),tg_table_name,tg_op,coalesce(r->>'id',r->>'user_id'),case when tg_op='INSERT' then null else r end); return null; end $$;
+create trigger dogs_audit after update or delete on dogs for each row execute function audit();
+create trigger members_audit after insert or update or delete on household_members for each row execute function audit();
+
+alter table households enable row level security; alter table household_members enable row level security; alter table dogs enable row level security; alter table feeding_plans enable row level security; alter table care_events enable row level security; alter table event_corrections enable row level security; alter table audit_log enable row level security;
+create policy hh_read on households for select using (private.is_member(id));
+create policy mem_read on household_members for select using (private.is_member(household_id));
+create policy dogs_read on dogs for select using (private.is_member(household_id));
+create policy dogs_insert on dogs for insert with check (private.is_member(household_id));
+create policy dogs_update on dogs for update using (private.is_member(household_id)) with check (private.is_member(household_id));
+create policy dogs_delete on dogs for delete using (private.is_owner(household_id));       -- caregivers archive; only owners delete
+create policy plans_all on feeding_plans for all using (exists(select 1 from dogs d where d.id=dog_id and private.is_member(d.household_id))) with check (exists(select 1 from dogs d where d.id=dog_id and private.is_member(d.household_id)));
+create policy ev_read on care_events for select using (private.is_member(household_id));
+create policy ev_insert on care_events for insert with check (private.is_member(household_id) and caregiver_id=(select auth.uid()));
+create policy corr_read on event_corrections for select using (exists(select 1 from care_events e where e.id=event_id and private.is_member(e.household_id)));
+create policy corr_insert on event_corrections for insert with check (corrected_by=(select auth.uid()) and exists(select 1 from care_events e where e.id=event_id and private.is_member(e.household_id)));
+create policy audit_read on audit_log for select using (household_id is not null and private.is_owner(household_id));
+
+-- Defense in depth: Supabase grants broad table privileges by default; remove what the app must never do.
+revoke all on audit_log from anon, authenticated; grant select on audit_log to authenticated;
+revoke all on sequence audit_log_id_seq from anon, authenticated;
+revoke update, delete, truncate on care_events from anon, authenticated; revoke update, delete, truncate on event_corrections from anon, authenticated;
+revoke insert, update, delete on households from anon, authenticated; revoke insert, update, delete on household_members from anon, authenticated;
+revoke all on all tables in schema public from anon;
+revoke all on function create_household(text,text), add_member_by_email(uuid,text,text), guard_event(), keep_household(), audit(), private.is_member(uuid), private.is_owner(uuid) from public, anon, authenticated;
+grant execute on function create_household(text,text), add_member_by_email(uuid,text,text) to authenticated;
+grant execute on function private.is_member(uuid), private.is_owner(uuid) to authenticated;
+
+-- Read-only, spreadsheet-style view of every record (open it in the Supabase dashboard's Table Editor).
+-- security_invoker makes it obey the same household rules as the tables underneath.
+create view public.care_log with (security_invoker = true) as
+select
+  to_char(e.occurred_at at time zone 'America/New_York','YYYY-MM-DD HH24:MI') as event_time_eastern,
+  to_char(e.created_at at time zone 'America/New_York','YYYY-MM-DD HH24:MI') as entered_eastern,
+  d.name as dog,
+  e.activity,
+  coalesce(e.details->>'meal','') as meal,
+  e.outcome,
+  coalesce(e.notes,'') as notes,
+  coalesce(m.display_name,'Unknown') as caregiver,
+  case when exists(select 1 from event_corrections c where c.event_id=e.id and c.new_values->>'void'='true') then 'Voided' else 'Recorded' end as status,
+  e.household_id,
+  e.id as event_id
+from care_events e
+join dogs d on d.id=e.dog_id
+left join household_members m on m.household_id=e.household_id and m.user_id=e.caregiver_id
+order by e.occurred_at desc;
+revoke all on public.care_log from anon;
+grant select on public.care_log to authenticated;

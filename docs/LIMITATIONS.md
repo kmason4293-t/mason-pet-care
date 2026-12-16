@@ -1,0 +1,17 @@
+# Known limitations (v0.1.0)
+
+**Testing**
+- The live app ↔ Supabase path was NOT tested end to end; the sandbox could not reach the project. The front end was tested against a mock server; the database was tested directly on the hosted project (rolled back, no data left).
+- Not tested: real iPhone/Android, screen readers, PWA install, email confirmation/reset emails, dashboard Auth settings.
+
+**Not built yet**
+- Offline write queue (offline saves fail with a message).
+- Health tracking, medications (none are pre-loaded; no doses invented), schedules, inventory, vet reports, memory journal, photo UI, calendar, add/remove-dog UI.
+- Live Google Sheets sync (use `care_log` or CSV).
+
+**Constraints**
+- CSP still allows inline script (single-file app).
+- Invites work only for people who already have an account.
+- Free tier: no automatic backups, pauses when inactive.
+- Dog ages are approximate (from birth year).
+- The Phase 1 tests in `tests/` for local mode still exercise the fallback path only.

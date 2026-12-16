@@ -75,24 +75,61 @@ async function loadAll(first,full){const uid=CL.auth.uid,mine=await rest('househ
  const hid=mine[0].household_id;CL.hh={id:hid,role:mine[0].role,exp:mine[0].expires_at};S.who=str(mine[0].display_name,40)||'You';
  let [members,dogs,evs,voids]=await Promise.all([rest('household_members?select=user_id,display_name,role&household_id=eq.'+hid),rest('dogs?select=*&order=created_at.asc&household_id=eq.'+hid),fetchEvents(hid,full?0:500),rest('event_corrections?select=event_id,created_at&new_values->>void=eq.true&order=created_at.desc&limit=1000')]);
  if(!dogs.length&&mine[0].role!=='guest'){const y=new Date().getFullYear();await rest('dogs',{method:'POST',headers:{Prefer:'return=minimal'},body:DEFAULT_DOGS.map(d=>({household_id:hid,name:d.name,birth_year:y-d.age,breed:d.breed,weight_lbs:d.weight}))});dogs=await rest('dogs?select=*&order=created_at.asc&household_id=eq.'+hid)}
- CL.members=members.map(m=>({user_id:m.user_id,display_name:str(m.display_name,40),role:m.role}));S.dogs=mapDogs(dogs)||[];S.log=mapEvents(evs,voids,members);
+ CL.members=members.map(m=>({user_id:m.user_id,display_name:str(m.display_name,40),role:m.role}));S.dogs=mapDogs(dogs)||[];S.log=mergePending(mapEvents(evs,voids,members));try{if(mine[0].role!=='guest')localStorage.setItem(CKEY,JSON.stringify({uid,hid,role:mine[0].role,who:S.who,dogs:S.dogs.map(d=>({id:d.id,name:d.name,age:d.age,breed:d.breed,weight:d.weight})),at:Date.now()}))}catch{}
  S.sel=S.sel.filter(id=>S.dogs.some(d=>d.id===id));if(!S.sel.length&&S.dogs.length)S.sel=[S.dogs[0].id];
  CL.stale=false;CL.at=Date.now();CL.phase='ready';if(first)render()}
-const cloudStore={async save(rows){await rest('care_events?on_conflict=household_id,client_event_id,dog_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:rows.map(toDb)});const have=new Set(S.log.map(r=>r.id));S.log=[...rows.filter(r=>!have.has(r.id)),...S.log];return rows},
- async remove(batch){await Promise.all(S.log.filter(r=>r.batch===batch&&!r.void).map(cloudStore.voidRow))},
- async voidRow(r){await rest('event_corrections',{method:'POST',headers:{Prefer:'return=minimal'},body:{event_id:r.id,corrected_by:CL.auth.uid,previous:{void:false},new_values:{void:true},reason:'Voided in app'}});r.void=true;r.voidAt=Date.now()},
+/* ---- Offline queue: entries made without a connection wait on this phone and are sent later. Safe to resend: ids are fixed and the server ignores duplicates. ---- */
+const QKEY='mpc-queue',CKEY='mpc-cache',UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const qLoad=()=>{try{const a=JSON.parse(localStorage.getItem(QKEY)||'[]');return Array.isArray(a)?a.filter(e=>e&&typeof e==='object'&&typeof e.uid==='string'&&e.db&&typeof e.db==='object'&&e.row&&typeof e.row.id==='string').slice(0,500):[]}catch{return[]}};
+const qSave=a=>{try{if(a.length)localStorage.setItem(QKEY,JSON.stringify(a));else localStorage.removeItem(QKEY);return true}catch{return false}};
+const myQ=()=>CL.auth?qLoad().filter(e=>e.uid===CL.auth.uid):[];
+const pendingRows=()=>myQ().flatMap(e=>{const r=cleanLog([e.row])[0];return r?[{...r,pending:true,rejected:!!e.perm}]:[]});
+const mergePending=list=>{const have=new Set(list.filter(r=>!r.pending).map(r=>r.id));return[...pendingRows().filter(r=>!have.has(r.id)),...list.filter(r=>!r.pending)]};
+function dequeue(ids){if(CL.auth)qSave(qLoad().filter(e=>!(e.uid===CL.auth.uid&&ids.has(e.row.id))));S.log=S.log.filter(r=>!(r.pending&&ids.has(r.id)))}
+const qErr=e=>e.status===403?'You no longer have access to this household.':/future/i.test(e.message||'')?'The clock on this phone looks wrong (the entry is dated in the future).':str(e.message,160)||'The server refused it.';
+let syncP=null;
+function syncQueue(){if(syncP)return syncP;let fin=false;const p=(async()=>{const res={sent:0,offline:false,rejected:0};
+ try{if(!CL.auth||CL.phase!=='ready')return res;const mine=myQ().filter(e=>!e.perm);if(!mine.length)return res;
+  const post=es=>rest('care_events?on_conflict=household_id,client_event_id,dog_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:es.map(e=>e.db)});
+  const transient=e=>e.offline||e.status===401||e.status===408||e.status===429||e.status>=500,done=new Set(),bad=new Map();
+  try{await post(mine);mine.forEach(e=>done.add(e.row.id))}
+  catch(e){if(transient(e)){res.offline=!!e.offline}else{for(const x of mine){try{await post([x]);done.add(x.row.id)}catch(e2){if(transient(e2)){res.offline=!!e2.offline;break}bad.set(x.row.id,qErr(e2))}}}}
+  if(done.size||bad.size){const u=CL.auth.uid;qSave(qLoad().filter(e=>!(e.uid===u&&done.has(e.row.id))).map(e=>e.uid===u&&bad.has(e.row.id)?{...e,perm:true,err:bad.get(e.row.id)}:e))}
+  res.sent=done.size;res.rejected=bad.size;
+  if(done.size){try{await loadAll()}catch{S.log=mergePending(S.log)}}else if(bad.size)S.log=mergePending(S.log);
+ }finally{fin=true;syncP=null;render()}return res})();if(!fin)syncP=p;return p}
+async function sendNow(){CL.sending=true;render();const r=await syncQueue();CL.sending=false;render();
+ toast(r.sent?(r.sent===1?'1 entry sent.':r.sent+' entries sent.'):r.offline?'Still offline. Your entries are safe on this phone.':r.rejected?'Some entries were not accepted.':'Could not send yet. Will keep trying.')}
+let badArmed=false;
+function discardBad(){if(!badArmed){badArmed=true;toast('Tap Discard again to delete the entries the server did not accept.');setTimeout(()=>badArmed=false,6000);return}badArmed=false;const ids=new Set(myQ().filter(e=>e.perm).map(e=>e.row.id));dequeue(ids);render()}
+function retryBad(){if(CL.auth)qSave(qLoad().map(e=>e.uid===CL.auth.uid&&e.perm?{...e,perm:false,err:undefined}:e));S.log=mergePending(S.log);render();sendNow()}
+function syncBanner(){if(!CLOUD)return null;const q=myQ();if(!q.length)return null;const bad=q.filter(e=>e.perm),wait=q.filter(e=>!e.perm);
+ return h('section',{class:'card',role:'status',style:'margin-top:16px;background:var(--lav);color:#2a2236'},
+  ...(wait.length?[h('p',{style:'margin:0 0 8px'},h('b',{},wait.length+(wait.length===1?' entry is':' entries are')+' waiting to send.'),' Saved on this phone. They send on their own when you are online.'),h('button',{id:'sendnow',onclick:sendNow,disabled:CL.sending||null},CL.sending?'Sending…':'Send now')]:[]),
+  ...(bad.length?[h('p',{style:'margin:8px 0'},h('b',{},bad.length+(bad.length===1?' entry was':' entries were')+' not accepted.'),' '+bad[0].err),h('button',{onclick:retryBad},'Try again'),h('button',{onclick:discardBad},'Discard')]:[]))}
+let soArmed=false;
+function signOutAsk(){const n=CLOUD&&CL.auth?myQ().length:0;if(n&&!soArmed){soArmed=true;toast(n+(n===1?' entry has':' entries have')+' not been sent. Tap Sign out again to discard '+(n===1?'it':'them')+'.');setTimeout(()=>soArmed=false,6000);return}soArmed=false;signOutCloud()}
+function coldStart(){try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(!c||!CL.auth||c.uid!==CL.auth.uid||!UUID_RE.test(String(c.hid)))return false;const dogs=cleanDogs(c.dogs);if(!dogs)return false;
+ CL.hh={id:String(c.hid),role:c.role==='owner'?'owner':'caregiver'};S.who=str(c.who,40)||'You';S.dogs=dogs;CL.members=[];S.sel=[dogs[0].id];S.log=pendingRows();CL.stale=true;CL.at=num(c.at,1e15);CL.phase='ready';render();return true}catch{return false}}
+const cloudStore={async save(rows){const db=rows.map(toDb);
+  try{await rest('care_events?on_conflict=household_id,client_event_id,dog_id',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:db});const have=new Set(S.log.map(r=>r.id));S.log=[...rows.filter(r=>!have.has(r.id)),...S.log];return rows}
+  catch(e){if(!e.offline)throw e;const q=qLoad();if(q.length+rows.length>500)throw new Error('Too many entries are waiting to send. Reconnect first.');
+   rows.forEach((r,i)=>q.push({uid:CL.auth.uid,db:db[i],row:{id:r.id,batch:r.batch,dog:r.dog,act:r.act,meal:r.meal,outcome:r.outcome,notes:r.notes,who:r.who,at:r.at,evAt:r.evAt}}));
+   if(!qSave(q))throw new Error('storage-full');const have=new Set(S.log.map(r=>r.id));S.log=[...rows.filter(r=>!have.has(r.id)).map(r=>({...r,pending:true})),...S.log];const out=[...rows];out.queued=true;return out}},
+ async remove(batch){if(syncP)await syncP;const rs=S.log.filter(r=>r.batch===batch&&!r.void);const pend=rs.filter(r=>r.pending);if(pend.length)dequeue(new Set(pend.map(r=>r.id)));await Promise.all(rs.filter(r=>!r.pending).map(cloudStore.voidRow))},
+ async voidRow(r){if(r.pending){dequeue(new Set([r.id]));return}await rest('event_corrections',{method:'POST',headers:{Prefer:'return=minimal'},body:{event_id:r.id,corrected_by:CL.auth.uid,previous:{void:false},new_values:{void:true},reason:'Voided in app'}});r.void=true;r.voidAt=Date.now()},
  async updateDog(d){await rest('dogs?id=eq.'+d.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:{weight_lbs:d.weight,care_notes:d.note||null}})}};
 const store=CLOUD?cloudStore:localStore;
 const errText=e=>e.offline?'No connection. Check your internet and try again.':str(e.message,200)||'Something went wrong. Try again.';
-async function bootData(){CL.phase='loading';render();try{await loadAll(true)}catch(e){if(CL.phase==='signin')return;CL.phase='error';CL.msg=errText(e);render()}}
+async function bootData(){CL.phase='loading';render();try{await loadAll(true);syncQueue()}catch(e){if(CL.phase==='signin')return;if(e.offline&&coldStart())return;CL.phase='error';CL.msg=errText(e);render()}}
 async function startCloud(){const p=new URLSearchParams(location.hash.slice(1));let kind='';
  if(p.get('access_token')&&p.get('refresh_token')){const t=p.get('access_token');saveAuth({access:t,refresh:p.get('refresh_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000,uid:jwtSub(t),email:''});kind=p.get('type')||'';try{history.replaceState(null,'',location.pathname+location.search)}catch{}}
  else{const a=loadAuth();if(a)CL.auth=a}
  if(!CL.auth){CL.phase='signin';render();return}
  if(kind==='recovery'){CL.phase='recovery';render();return}
  await bootData()}
-async function refreshCloud(){if(!CLOUD||CL.phase!=='ready')return;try{await loadAll()}catch(e){if(e.offline||e.status>=500)CL.stale=true}render()}
-if(CLOUD){setInterval(()=>{if(!document.hidden&&!document.querySelector('#dlg').open)refreshCloud()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCloud()})}
+async function refreshCloud(){if(!CLOUD||CL.phase!=='ready')return;try{await syncQueue();await loadAll()}catch(e){if(e.offline||e.status>=500)CL.stale=true}render()}
+if(CLOUD){addEventListener('online',()=>refreshCloud());setInterval(()=>{if(!document.hidden&&!document.querySelector('#dlg').open)refreshCloud()},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCloud()})}
 
 /* ---- Dog photos (cloud mode, owners and caregivers; private bucket, shown through the signed-in session) ---- */
 const PH=new Map(),PHOTO_TYPES=['image/jpeg','image/png','image/webp'];
@@ -113,7 +150,7 @@ async function setPhoto(d,file){if(!file)return;if(!PHOTO_TYPES.includes(file.ty
  catch(e){toast(e.offline?'No connection. The photo was not saved.':'Photo not saved. '+errText(e))}render()}
 async function removePhoto(d){const old=d.photo;if(!old)return;try{await rest('dogs?id=eq.'+d.id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:{photo_path:null}});d.photo='';const u=PH.get(old);if(typeof u==='string'&&u.startsWith('blob:'))URL.revokeObjectURL(u);PH.delete(old);if(PHOTO_RE.test(old))sto('DELETE',old).catch(()=>{})}catch(e){toast('Could not remove the photo. '+errText(e))}render()}
 const saveDog=d=>store.updateDog(d).catch(e=>toast(e.message==='storage-full'?'Storage is full. Nothing was changed.':'Not saved. '+errText(e)));
-async function signOutCloud(){const t=CL.auth&&CL.auth.access;saveAuth(null);CL.newGuest=null;clearPhotos();S.dogs=[];S.log=[];CL.hh=null;CL.members=[];CL.phase='signin';CL.msg='';render();if(t)http(CFG.url+'/auth/v1/logout',{method:'POST',token:t}).catch(()=>{})}
+async function signOutCloud(){const t=CL.auth&&CL.auth.access,u=CL.auth&&CL.auth.uid;if(u)qSave(qLoad().filter(e=>e.uid!==u));try{localStorage.removeItem(CKEY)}catch{}saveAuth(null);CL.newGuest=null;clearPhotos();S.dogs=[];S.log=[];CL.hh=null;CL.members=[];CL.phase='signin';CL.msg='';render();if(t)http(CFG.url+'/auth/v1/logout',{method:'POST',token:t}).catch(()=>{})}
 async function redeemGuest(name,code){const n=name.trim(),c=code.trim();
  if(!n)throw new Error('Enter your name.');if(c.replace(/[^A-Za-z0-9]/g,'').length<12)throw new Error('Enter the full code from the owner (12 letters and numbers).');
  let made=false;
@@ -125,14 +162,14 @@ async function redeemGuest(name,code){const n=name.trim(),c=code.trim();
 function authView(){const msg=h('p',{id:'amsg',role:'status',class:'mute'},CL.msg||''),say=m=>{msg.textContent=m},title=h('h1',{},'Mason Pet Care'),tag=h('p',{class:'mute'},'Little moments. Lots of love.');
  const guard=fn=>async e=>{e&&e.preventDefault&&e.preventDefault();const bs=[...document.querySelectorAll('#v button')];bs.forEach(b=>b.disabled=true);say('');try{await fn()}catch(x){say(errText(x))}finally{bs.forEach(b=>b.disabled=false)}};
  if(CL.phase==='loading')return h('div',{},title,h('p',{class:'mute',role:'status'},'Loading your records…'));
- if(CL.phase==='error')return h('div',{},title,h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Can’t load your records'),h('p',{class:'mute',role:'alert'},CL.msg),h('button',{class:'p',onclick:()=>bootData()},'Try again'),h('button',{class:'link',onclick:signOutCloud},'Sign out')));
+ if(CL.phase==='error')return h('div',{},title,h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Can’t load your records'),h('p',{class:'mute',role:'alert'},CL.msg),h('button',{class:'p',onclick:()=>bootData()},'Try again'),h('button',{class:'link',onclick:signOutAsk},'Sign out')));
  if(CL.phase==='recovery'){const np=h('input',{id:'np',type:'password',autocomplete:'new-password',required:'',minlength:'10',maxlength:'72'});
   return h('div',{},title,h('form',{class:'card',style:'margin-top:16px',onsubmit:guard(async()=>{if(np.value.length<10){say('Use at least 10 characters.');return}await gt('user',{password:np.value},CL.auth.access,'PUT');await bootData()})},h('h2',{},'Choose a new password'),h('label',{for:'np'},'New password (at least 10 characters)'),np,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Save password'),msg))}
  if(CL.phase==='guest'){const gn=h('input',{id:'gn',maxlength:'40',required:'',autocomplete:'given-name'}),gc=h('input',{id:'gc',maxlength:'20',required:'',autocomplete:'off',autocapitalize:'characters',placeholder:'XXXX-XXXX-XXXX'});
   return h('div',{},title,h('form',{class:'card',style:'margin-top:16px',onsubmit:guard(()=>redeemGuest(gn.value,gc.value))},h('h2',{},'Guest access'),h('p',{class:'mute'},'Enter the code the owner gave you. You can log care and see the last 2 days of activity. No account needed.'),h('label',{for:'gn'},'Your name (shown on records)'),gn,h('label',{for:'gc'},'Guest code'),gc,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Continue'),h('button',{type:'button',class:'link',onclick:()=>{if(CL.auth)signOutCloud();else{CL.phase='signin';CL.msg='';render()}}},'Back to sign in'),msg))}
  if(CL.phase==='household'){const hn=h('input',{id:'hn',maxlength:'80',value:'Mason household',required:''}),mn=h('input',{id:'mn',maxlength:'40',required:'',autocomplete:'given-name'});
   return h('div',{},title,h('form',{class:'card',style:'margin-top:16px',onsubmit:guard(async()=>{await rest('rpc/create_household',{method:'POST',body:{hname:hn.value.trim(),my_name:mn.value.trim()}});await loadAll(true)})},h('h2',{},'Set up your household'),h('p',{class:'mute'},'You will be the owner and can add other caregivers later. Gunner, Willow and Huckleberry are added for you.'),h('label',{for:'hn'},'Household name'),hn,h('label',{for:'mn'},'Your name (shown on records)'),mn,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Create household'),msg),
-   h('section',{class:'card'},h('h2',{},'Joining an existing household?'),h('p',{class:'mute'},'Ask the owner to add '+(CL.auth&&CL.auth.email||'your email')+' from More, Household. Then reopen this page.'),h('button',{onclick:()=>bootData()},'Check again'),h('button',{class:'link',onclick:signOutCloud},'Sign out')))}
+   h('section',{class:'card'},h('h2',{},'Joining an existing household?'),h('p',{class:'mute'},'Ask the owner to add '+(CL.auth&&CL.auth.email||'your email')+' from More, Household. Then reopen this page.'),h('button',{onclick:()=>bootData()},'Check again'),h('button',{class:'link',onclick:signOutAsk},'Sign out')))}
  const em=h('input',{id:'em',type:'email',autocomplete:'username',required:'',maxlength:'254'}),pw=h('input',{id:'pw',type:'password',autocomplete:'current-password',required:'',minlength:'8',maxlength:'72'});
  return h('div',{},title,tag,h('form',{class:'card',style:'margin-top:16px',onsubmit:guard(async()=>{const j=await gt('token?grant_type=password',{email:em.value.trim(),password:pw.value});saveAuth(sessionFrom(j));await bootData()})},h('h2',{},'Sign in'),h('label',{for:'em'},'Email'),em,h('label',{for:'pw'},'Password'),pw,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Sign in'),
   h('button',{type:'button',style:'width:100%;margin-top:8px',onclick:guard(async()=>{if(!em.value.trim()||pw.value.length<10){say('Enter your email and a password of at least 10 characters, then tap Create account.');return}const j=await gt('signup',{email:em.value.trim(),password:pw.value});if(j&&j.access_token){saveAuth(sessionFrom(j));await bootData()}else say('Check your email for a confirmation link, then sign in.')})},'Create account'),
@@ -148,10 +185,10 @@ function guestCard(){const st=h('p',{class:'mute',role:'status'},'Checking…'),
  endBt=h('button',{style:'width:100%;margin-top:8px',onclick:end},'End all guest access');show();refresh();
  return h('section',{class:'card'},h('h2',{},'Guest access'),h('p',{class:'mute'},'For a sitter or visitor. They need no account. They can log care and see the last 2 days only. They cannot change dogs, void others’ entries, or download records.'),st,h('label',{for:'gd'},'Lasts'),days,h('button',{class:'p',style:'margin-top:12px',onclick:make},'Create guest code'),out,endBt,msg)}
 function cloudCards(){
- if(isGuest())return [h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Guest access'),h('p',{},'Logging as '+S.who+'.'),h('p',{class:'mute'},'Your access ends '+when(CL.hh.exp)+'. You can log care and see the last 2 days of activity.'),h('button',{style:'width:100%',onclick:signOutCloud},'Leave'))];
+ if(isGuest())return [h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Guest access'),h('p',{},'Logging as '+S.who+'.'),h('p',{class:'mute'},'Your access ends '+when(CL.hh.exp)+'. You can log care and see the last 2 days of activity.'),h('button',{style:'width:100%',onclick:signOutAsk},'Leave'))];
  const add=(()=>{const ae=h('input',{id:'ae',type:'email',maxlength:'254',autocomplete:'off'}),an=h('input',{id:'an',maxlength:'40'}),m=h('p',{id:'amsg2',role:'status',class:'mute'});
   return h('form',{onsubmit:async e=>{e.preventDefault();m.textContent='';try{await rest('rpc/add_member_by_email',{method:'POST',body:{h:CL.hh.id,member_email:ae.value.trim(),dname:an.value.trim()}});await loadAll();render();$('#amsg2')&&($('#amsg2').textContent='Added.')}catch(x){m.textContent=x.message&&/no account/.test(x.message)?'No account with that email yet. Ask them to create one first.':errText(x)}}},h('label',{for:'ae'},'Add a caregiver by email'),ae,h('label',{for:'an'},'Their name (shown on records)'),an,h('button',{class:'p',type:'submit',style:'margin-top:12px'},'Add caregiver'),h('p',{class:'mute'},'They need to create an account on the sign-in screen first.'),m)})();
- return [h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Account'),h('p',{},'Signed in as '+(CL.auth&&CL.auth.email||'')),h('p',{class:'mute'},'Shown on records as '+S.who+(CL.hh&&CL.hh.role==='owner'?' (owner)':'')),h('button',{style:'width:100%',onclick:signOutCloud},'Sign out')),
+ return [h('section',{class:'card',style:'margin-top:16px'},h('h2',{},'Account'),h('p',{},'Signed in as '+(CL.auth&&CL.auth.email||'')),h('p',{class:'mute'},'Shown on records as '+S.who+(CL.hh&&CL.hh.role==='owner'?' (owner)':'')),h('button',{style:'width:100%',onclick:signOutAsk},'Sign out')),
   h('section',{class:'card'},h('h2',{},'Household'),h('ul',{},...CL.members.filter(m=>m.role!=='guest').map(m=>h('li',{},m.display_name+(m.role==='owner'?' (owner)':'')))),CL.hh&&CL.hh.role==='owner'?add:h('p',{class:'mute'},'Ask a household owner to add more caregivers.')),...(CL.hh&&CL.hh.role==='owner'?[guestCard()]:[])]}
 const $=s=>document.querySelector(s),h=(t,a={},...k)=>{const e=document.createElement(t);for(const[x,y]of Object.entries(a)){if(x.startsWith('on'))e[x]=y;else if(y===false||y==null)continue;else e.setAttribute(x,y===true?'':y)}e.append(...k.flat().filter(v=>v!=null));return e};
 const day=t=>new Date(t).toLocaleDateString('en-CA',{timeZone:TZ}),time=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:TZ,hour:'numeric',minute:'2-digit'});
@@ -171,13 +208,13 @@ function home(){const meals=today().filter(r=>r.act==='Feed');const done=MEALS.f
  h('section',{class:'card'},h('h2',{},'Recent activity'),...recent(5)));return v}
 let daySaving=false;
 async function saveDay(id,o){if(daySaving)return;daySaving=true;const batch=crypto.randomUUID();
- try{await store.save([{id:rowId(batch,id),batch,dog:id,act:'Comfort',outcome:o,notes:'',who:S.who,at:Date.now()}]);navigator.vibrate?.(15);toast(dn(id)+': '+o.toLowerCase()+' saved.',()=>store.remove(batch).then(render).catch(()=>{toast('Could not undo. Use Void in History.');render()}))}
+ try{const sv=await store.save([{id:rowId(batch,id),batch,dog:id,act:'Comfort',outcome:o,notes:'',who:S.who,at:Date.now()}]);navigator.vibrate?.(15);toast(dn(id)+': '+o.toLowerCase()+(sv&&sv.queued?' saved on this phone. It will send when you are online.':' saved.'),()=>store.remove(batch).then(render).catch(()=>{toast('Could not undo. Use Void in History.');render()}))}
  catch(x){toast(x.offline?'You are offline, so nothing was saved.':x.message==='storage-full'?'This device is out of storage, so nothing was saved.':'Not saved. '+errText(x))}
  finally{daySaving=false;render()}}
 function dayCard(){const td=day(Date.now());return h('section',{class:'card'},h('h2',{},'How was today?'),h('p',{class:'mute'},'One tap per dog. Tap another to change it. Trends shows the pattern over time.'),
  ...S.dogs.map(d=>{const r=byTime().find(x=>!x.void&&x.act==='Comfort'&&x.dog===d.id&&day(evOf(x))===td);return h('div',{class:'dayrow'},h('b',{},d.name),h('div',{class:'tri',role:'group','aria-label':d.name+' today'},[['Good day','🙂 Good'],['Okay day','😐 Okay'],['Bad day','🙁 Bad']].map(([o,l])=>h('button',{type:'button','aria-pressed':String(!!r&&r.outcome===o),class:r&&r.outcome===o?'on':'',onclick:()=>saveDay(d.id,o)},l))))}))}
 function recent(n){const r=byTime().slice(0,n);return r.length?r.map(x=>ev(x)):[h('p',{class:'mute'},'Nothing logged yet. Pick a dog and tap a quick action.')]}
-const ev=(r,full)=>{let armed=false,bt;return h('div',{class:'ev'},h('b',{style:r.void?'text-decoration:line-through;opacity:.7':''},dn(r.dog)+' · '+lab(r.act)+(r.meal?' ('+r.meal+')':'')+' · '+r.outcome),r.notes?h('p',{class:'mute'},r.notes):null,h('p',{class:'mute'},r.who+' · '+time(evOf(r))+' '+day(evOf(r))+(r.evAt&&Math.abs(r.evAt-r.at)>60000?' · entered '+time(r.at):'')+(CLOUD?'':' · saved on this device')),r.void?h('p',{class:'mute'},'Voided '+time(r.voidAt)+' '+day(r.voidAt)):null,
+const ev=(r,full)=>{let armed=false,bt;return h('div',{class:'ev'},h('b',{style:r.void?'text-decoration:line-through;opacity:.7':''},dn(r.dog)+' · '+lab(r.act)+(r.meal?' ('+r.meal+')':'')+' · '+r.outcome),r.notes?h('p',{class:'mute'},r.notes):null,h('p',{class:'mute'},r.who+' · '+time(evOf(r))+' '+day(evOf(r))+(r.evAt&&Math.abs(r.evAt-r.at)>60000?' · entered '+time(r.at):'')+(CLOUD?(r.pending?(r.rejected?' · not accepted by the server':' · waiting to send'):''):' · saved on this device')),r.void?h('p',{class:'mute'},'Voided '+time(r.voidAt)+' '+day(r.voidAt)):null,
  full&&!r.void&&!isGuest()?(bt=h('button',{style:'margin-top:6px',onclick:()=>{if(!armed){armed=true;bt.textContent='Tap again to void';setTimeout(()=>{armed=false;bt.textContent='Void'},4000)}else{store.voidRow(r).then(render).catch(x=>{toast(x.message==='storage-full'?'Storage is full. Nothing was changed.':'Could not void. '+errText(x));render()})}}},'Void')):null)};
 function openAct(a){if(!S.sel.length){toast('Choose at least one dog first.');return}
  const dlg=$('#dlg'),f=$('#f'),c=ACTS[a];let meal=nowMeal(),pick=c.o[0],per=false,okDup=false,busy=false,note='',oth='',when='',sub=null;
@@ -202,12 +239,12 @@ function openAct(a){if(!S.sel.length){toast('Choose at least one dog first.');re
   const ed=day(ms||at),dup=a==='Feed'&&m!=='Snack'?S.sel.filter(id=>S.log.some(r=>!r.void&&r.act==='Feed'&&r.dog===id&&r.meal===m&&r.batch!==batch&&day(evOf(r))===ed)):[];
   if(dup.length&&!okDup){say(dup.map(dn).join(', ')+' already has '+m.toLowerCase()+' logged for that day.',h('button',{type:'button',class:'p',style:'margin-top:8px',onclick:()=>{okDup=true;f.requestSubmit()}},'Add extra feeding'));return}
   busy=true;
-  try{const rows=S.sel.map((id,i)=>({id:rowId(batch,id),batch,dog:id,act:a,meal:m,outcome:o[i]==='Other'?'Other: '+oth.trim():o[i],notes:note,who:S.who,at,evAt:ms}));await store.save(rows);warn.hidden=true;dlg.close();navigator.vibrate?.(15);toast(lab(a)+' saved for '+S.sel.map(dn).join(', ')+'.',()=>store.remove(batch).then(render).catch(()=>{toast('Could not undo. Use Void in History.');render()}));render()}
+  try{const rows=S.sel.map((id,i)=>({id:rowId(batch,id),batch,dog:id,act:a,meal:m,outcome:o[i]==='Other'?'Other: '+oth.trim():o[i],notes:note,who:S.who,at,evAt:ms}));const sv=await store.save(rows);warn.hidden=true;dlg.close();navigator.vibrate?.(15);toast(lab(a)+(sv&&sv.queued?' saved on this phone for ':' saved for ')+S.sel.map(dn).join(', ')+(sv&&sv.queued?'. It will send when you are online.':'.'),()=>store.remove(batch).then(render).catch(()=>{toast('Could not undo. Use Void in History.');render()}));render()}
   catch(x){busy=false;if(x.status===401){dlg.close();return}say(x.message==='storage-full'?'This device is out of storage, so nothing was saved. Download a backup from More.':x.offline?'You are offline, so nothing was saved. Reconnect, then tap an outcome again.':'Not confirmed. Tap an outcome again to retry; it will not be saved twice.')}};
  draw();dlg.showModal();f.querySelector('.chip,select')?.focus()}
 let tt;function toast(m,undo){const t=$('#toast');t.replaceChildren(h('span',{},m),...(undo?[h('button',{onclick:()=>{undo();t.hidden=true}},'Undo')]:[]));t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
 function historyTab(){const n=S.histN||100,all=byTime();return h('div',{},h('h1',{},'History'),isGuest()?h('p',{class:'mute'},'Guests see the last 2 days of activity.'):null,h('section',{class:'card',style:'margin-top:16px'},...(all.length?all.slice(0,n).map(x=>ev(x,true)):[h('p',{class:'mute'},'No entries yet.')]),all.length>n?h('button',{style:'width:100%;margin-top:8px',onclick:()=>{S.histN=n+100;render()}},'Show 100 more'):null,CLOUD&&S.log.length>=500?h('p',{class:'mute'},'Showing the most recent 500 records. Download the CSV for everything.'):null))}
-const VERSION='0.3.0';
+const VERSION='0.4.0';
 const etStr=ms=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:TZ,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute};
 const csvCell=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
 function toCsv(){const head=['Event time (Eastern)','Entered (Eastern)','Dog','Activity','Meal','Outcome','Notes','Caregiver','Status'];return [head,...byTime().map(r=>[etStr(evOf(r)),etStr(r.at),dn(r.dog),r.act,r.meal||'',r.outcome,r.notes||'',r.who,r.void?'Voided':'Recorded'])].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'}
@@ -279,8 +316,8 @@ function trends(){const n=S.trendDays||30,data=S.dogs.map(d=>[d,trendData(d,n)])
 const TABS={Home:['🏠',home],History:['🕘',historyTab],Trends:['📈',trends],More:['⋯',more]};
 function render(){const v=$('#v'),nav=$('nav');
  if(CLOUD&&CL.phase!=='ready'){nav.hidden=true;v.replaceChildren(authView());return}
- nav.hidden=false;const page=TABS[S.tab][1]();
- if(CLOUD&&CL.stale)v.replaceChildren(h('p',{class:'mute',role:'status',style:'background:var(--lav);color:#2a2236;border-radius:12px;padding:10px 14px'},'Can’t reach the server. Showing records from '+time(CL.at)+'. New entries can’t be saved until you’re back online.'),page);else v.replaceChildren(page);
+ nav.hidden=false;const page=TABS[S.tab][1](),sb=CLOUD?syncBanner():null;
+ if(CLOUD&&CL.stale)v.replaceChildren(h('p',{class:'mute',role:'status',style:'background:var(--lav);color:#2a2236;border-radius:12px;padding:10px 14px'},'Can’t reach the server. Showing what was loaded at '+time(CL.at)+'. New entries are saved on this phone and sent when you’re back online.'),...(sb?[sb]:[]),page);else v.replaceChildren(...(sb?[sb]:[]),page);
  nav.replaceChildren(...Object.entries(TABS).filter(([t])=>!(t==='Trends'&&isGuest())).map(([t,[e]])=>h('button',{'aria-current':S.tab===t?'page':null,onclick:()=>{S.tab=t;render();scrollTo(0,0)}},h('span',{},e),t)))}
 if(CLOUD)startCloud();else render();try{navigator.storage?.persist?.()}catch{}
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});

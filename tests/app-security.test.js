@@ -5,7 +5,7 @@ let d=boot(JSON.stringify({who:'<b>x</b>',dogs:[{id:'a b<',name:'<img src=x oner
 ok('stored text is rendered as text, never as HTML',!d.querySelector('#v img,#v svg,#v script')&&d.body.textContent.includes('<img src=x')&&d.body.textContent.includes('<b>x</b>'));
 ok('out-of-range stored weight is clamped to 300',d.body.textContent.includes('300 lb'));
 ok('no inline event-handler attributes in the DOM',![...d.querySelectorAll('*')].some(e=>[...e.attributes].some(a=>/^on/i.test(a.name))));
-for(const bad of ['"abc"','[1,2]','{"dogs":"x","log":5}','not json','null']){d=boot(bad);ok('corrupt storage ('+bad.slice(0,12)+') does not break the app',d.querySelectorAll('nav button').length===3&&d.querySelectorAll('.dog').length>=1)}
+for(const bad of ['"abc"','[1,2]','{"dogs":"x","log":5}','not json','null']){d=boot(bad);ok('corrupt storage ('+bad.slice(0,12)+') does not break the app',d.querySelectorAll('nav button').length===4&&d.querySelectorAll('.dog').length>=1)}
 d=boot();[...d.querySelectorAll('.act')].find(b=>b.textContent.includes('Feed')).click();[...d.querySelectorAll('.chip')].find(b=>b.textContent==='Other').click();
 ok('Other text is length-limited to 200',d.querySelector('#oth').getAttribute('maxlength')==='200');ok('notes are length-limited to 2000',d.querySelector('#nt').getAttribute('maxlength')==='2000');
 const csp=d.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content||'';

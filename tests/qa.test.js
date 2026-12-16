@@ -12,8 +12,8 @@ const type=(w,s,v,ev='input')=>{const e=w.document.querySelector(s);e.value=v;e.
 const t=async(n,f)=>{try{ok(n,await f())}catch(e){ok(n+' ['+e.message+']',false)}};
 (async()=>{
 await t('no visible button lacks an action (all tabs and sheets)',async()=>{const w=boot(),bad=[];const sweep=()=>[...w.document.querySelectorAll('button')].forEach(b=>{if(!b.onclick&&b.type!=='submit')bad.push(b.textContent)});
- for(const x of ['Home','History','More']){tap(w,'nav button',x);sweep()}tap(w,'nav button','Home');
- for(const a of ['Feed','Water','Bathroom','Walk']){tap(w,'.act',a);sweep();tap(w,'.x')}tap(w,'.dog','Willow');tap(w,'button','All dogs');tap(w,'.act','Feed');tap(w,'.link');sweep();return bad.length===0});
+ for(const x of ['Home','History','Trends','More']){tap(w,'nav button',x);sweep()}tap(w,'nav button','Home');
+ for(const a of ['Feed','Water','Bathroom','Walk','Day check','Behavior','Mobility']){tap(w,'.act',a);sweep();tap(w,'.x')}tap(w,'.dog','Willow');tap(w,'button','All dogs');tap(w,'.act','Feed');tap(w,'.link');sweep();return bad.length===0});
 await t('Close button closes the sheet',async()=>{const w=boot();tap(w,'.act','Feed');tap(w,'.x');return !w.document.querySelector('dialog').open});
 await t('all four quick actions save a correct record',async()=>{const w=boot();for(const[a,c]of[['Feed','Ate everything'],['Water','Refilled'],['Bathroom','Urinated'],['Walk','Completed']]){tap(w,'.act',a);tap(w,'.chip',c);await wait(350)}const l=log(w);return l.length===4&&l.every(r=>r.dog==='gunner'&&r.who==='Kaleb')&&['Feed','Water','Bathroom','Walk'].every(a=>l.some(r=>r.act===a))});
 await t('caregiver name from More is stamped on new records',async()=>{const w=boot();tap(w,'nav button','More');type(w,'#who','Leah','change');tap(w,'nav button','Home');tap(w,'.act','Water');tap(w,'.chip','Refilled');await wait(350);return log(w)[0].who==='Leah'});

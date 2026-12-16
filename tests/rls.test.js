@@ -104,6 +104,11 @@ const ev=(h,d,who,col,val)=>`insert into care_events(household_id,dog_id,caregiv
  r=await as(db,GU,`select create_guest_code('${H1}',7)`);ok('guest cannot create guest codes',!!r.err);
  r=await as(db,GU,`select end_guest_access('${H1}')`);ok('guest cannot end guest access',!!r.err);
  r=await as(db,GU,`insert into storage.objects(bucket_id,name,owner) values('dog-photos','${H1}/x.jpg','${GU}')`);ok('guest cannot upload photos',!!r.err||r.n===0);
+ r=await as(db,A,`select count(*) c from storage.objects where name='${H1}/gunner.jpg'`);ok('guest photo check: the seeded photo exists for the owner',+r.rows[0].c===1);
+ r=await as(db,GU,`select count(*) c from storage.objects where name='${H1}/gunner.jpg'`);ok('guest cannot see household photos',+r.rows[0].c===0);
+ r=await as(db,GU,`with d as (delete from storage.objects where name='${H1}/gunner.jpg' returning 1) select count(*) c from d`);ok('guest cannot delete household photos',!r.err&&+r.rows[0].c===0);
+ r=await as(db,C,`with d as (delete from storage.objects where name='${H1}/gunner.jpg' returning 1) select count(*) c from d`);ok('other household cannot delete photos',!r.err&&+r.rows[0].c===0);
+ r=await as(db,B,`with d as (delete from storage.objects where name='${H1}/gunner.jpg' returning 1) select count(*) c from d`);ok('caregiver can delete a household photo (used when replacing)',!r.err&&+r.rows[0].c===1);
  r=await as(db,GU,`select count(*) c from care_log`);ok('guest care_log shows only recent events',+r.rows[0].c===+(await as(db,A,`select count(*) c from care_events where occurred_at>now()-interval '48 hours'`)).rows[0].c);
  r=await as(db,A,`select guest_status('${H1}') s`);ok('owner sees active guests',r.rows[0].s.guests.length===1&&r.rows[0].s.guests[0].name==='Sam the sitter'&&r.rows[0].s.active_codes===1);
  r=await as(db,B,`select guest_status('${H1}')`);ok('caregiver cannot view guest status',!!r.err);

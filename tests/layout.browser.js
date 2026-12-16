@@ -24,4 +24,15 @@ for(const [n,w,h] of [['iPhone SE 320',320,568],['iPhone 390',390,844],['Desktop
   ok(tag+'every control is at least 44px tall',!(await p.evaluate(()=>[...document.querySelectorAll('button,select,input,textarea')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height<44).length)));
   ok(tag+'navigation hidden',await p.evaluate(()=>document.querySelector('nav').hidden))}
  ok(`${n} ${scheme} guest screens: no JS errors`,errs.length===0);await ctx.close()}
+
+// Home (with the day-check card) and Trends, with data, on small and large screens.
+const seed=(()=>{const T=Date.now(),H=36e5,mk=(dog,act,outcome,hrsAgo,i)=>({id:'x'+i,batch:'b'+i,dog,act,outcome,notes:'',who:'Kaleb',at:T-hrsAgo*H});let i=0,L=[];for(let d=0;d<20;d++){L.push(mk('gunner','Comfort',['Good day','Okay day','Bad day'][d%3],d*24+2,i++));L.push(mk('willow','Behavior',['Restless or pacing','Confused or lost','Seems normal'][d%3],d*24+5,i++));L.push(mk('huck','Mobility',['Stiff','Moving well','Slow to get up'][d%3],d*24+3,i++))}return L})();
+for(const [n,w,h] of [['iPhone SE 320',320,568],['iPhone 390',390,844],['Desktop 1280',1280,800]])for(const scheme of ['light','dark']){
+ const ctx=await b.newContext({viewport:{width:w,height:h},colorScheme:scheme,timezoneId:'America/New_York'}),p=await ctx.newPage(),errs=[];p.on('pageerror',e=>errs.push(e.message));
+ await ctx.route('**/config.js',r=>r.abort());await p.addInitScript(l=>{localStorage.setItem('mpc-demo',JSON.stringify({log:l,who:'Kaleb'}))},seed);await p.goto(URL);await p.waitForSelector('.dayrow');
+ for(const [screen,go] of [['Home day check',async()=>{}],['Trends',async()=>{await p.click('nav button:has-text("Trends")');await p.waitForSelector('.strip')}],['Trends 90 days',async()=>{await p.selectOption('#td','90');await p.waitForSelector('.strip')}]]){await go();const tag=`${n} ${scheme} ${screen}: `;
+  ok(tag+'no horizontal scroll',!await p.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth));
+  ok(tag+'every control is at least 44px tall',!(await p.evaluate(()=>[...document.querySelectorAll('button,select,input,textarea')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height<44).length)));
+  ok(tag+'nothing hidden behind the navigation bar at the end of the page',await p.evaluate(()=>{scrollTo(0,document.body.scrollHeight);const nb=document.querySelector('nav').getBoundingClientRect(),last=[...document.querySelectorAll('#v > *:last-child')].pop().getBoundingClientRect();return last.bottom<=nb.top+1}))}
+ ok(`${n} ${scheme} tracking screens: no JS errors`,errs.length===0);await ctx.close()}
 await b.close();console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0)})();

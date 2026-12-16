@@ -4,15 +4,15 @@
 const crypto=require('crypto');const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt=(uid,email,anon)=>b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:uid,email,role:'authenticated',is_anonymous:!!anon})+'.sig';
 function createServer(){
- const st={users:[],tokens:{},refresh:{},households:[],members:[],codes:[],dogs:[],events:[],corr:[],calls:[],offline:false,dropAfterSave:0,expire401:0,refreshFails:false,confirmEmail:false,recoverCalls:[],passwordSets:[]};
+ const st={users:[],tokens:{},refresh:{},households:[],members:[],codes:[],files:{},dogs:[],events:[],corr:[],calls:[],offline:false,dropAfterSave:0,expire401:0,refreshFails:false,confirmEmail:false,recoverCalls:[],passwordSets:[]};
  const R=(status,body)=>({ok:status>=200&&status<300,status,text:async()=>body==null?'':JSON.stringify(body)});
  const sess=u=>{const access=jwt(u.id,u.email,u.anon),refresh='rt-'+crypto.randomUUID();st.tokens[access]=u.id;st.refresh[refresh]=u.id;return{access_token:access,refresh_token:refresh,expires_in:3600,user:{id:u.id,email:u.email,is_anonymous:!!u.anon}}};
  st.addUser=(email,password,confirmed=true)=>{const u={id:crypto.randomUUID(),email,password,confirmed};st.users.push(u);return u};
  const ACT=['Feed','Water','Bathroom','Walk','Medication','Comfort','Behavior','Mobility','Grooming','Memory','Other'];
  st.fetch=async(url,opts={})=>{
   if(st.offline)throw new TypeError('Failed to fetch');
-  const u=new URL(url),m=opts.method||'GET',h=opts.headers||{},body=opts.body?JSON.parse(opts.body):undefined,p=u.pathname,q=u.searchParams;
-  st.calls.push({m,p,search:u.search,body,auth:h.Authorization,prefer:h.Prefer});
+  const u=new URL(url),m=opts.method||'GET',h=opts.headers||{},body=typeof opts.body==='string'?JSON.parse(opts.body):undefined,p=u.pathname,q=u.searchParams;
+  st.calls.push({m,p,search:u.search,body,auth:h.Authorization,prefer:h.Prefer,type:h['Content-Type'],size:opts.body&&opts.body.size});
   if(!h.apikey)return R(401,{message:'No API key found in request'});
   const uid=st.tokens[(h.Authorization||'').replace('Bearer ','')]||null;
   const eq=k=>{const v=q.get(k);return v&&v.startsWith('eq.')?v.slice(3):null};
@@ -30,12 +30,17 @@ function createServer(){
   if(p==='/auth/v1/recover'){st.recoverCalls.push({email:body.email,redirect:q.get('redirect_to')});return R(200,{})}
   if(p==='/auth/v1/user'&&m==='PUT'){if(!uid)return R(401,{message:'invalid JWT'});st.passwordSets.push({uid,auth:h.Authorization});return R(200,{id:uid})}
   if(!uid)return R(401,{message:'JWT required'});
+  // ---- storage (private dog-photos bucket; same rule as supabase/storage.sql: only owners/caregivers of the folder's household)
+  if(p.startsWith('/storage/v1/object/')){const key=decodeURIComponent(p.replace(/^\/storage\/v1\/object\/(authenticated\/)?dog-photos\//,'')),hid=key.split('/')[0];
+   if(m==='GET'){const f=st.files[key];if(!f||!mem(hid))return R(404,{message:'Object not found'});return{ok:true,status:200,text:async()=>'',blob:async()=>f.blob}}
+   if(m==='POST'){if(st.offlineStorage)throw new TypeError('Failed to fetch');if(!mem(hid))return R(403,{message:'new row violates row-level security policy'});if(!['image/jpeg','image/png','image/webp'].includes(h['Content-Type']))return R(415,{message:'mime type not supported'});if(opts.body.size>5242880)return R(413,{message:'The object exceeded the maximum allowed size'});if(st.files[key])return R(409,{message:'The resource already exists'});st.files[key]={blob:opts.body,type:h['Content-Type']};return R(200,{Key:'dog-photos/'+key})}
+   if(m==='DELETE'){if(!mem(hid))return R(403,{message:'not allowed'});delete st.files[key];return R(200,{message:'Successfully deleted'})}}
   // ---- rest
   const finish=r=>{if(st.dropAfterSave>0&&p==='/rest/v1/care_events'&&m==='POST'){st.dropAfterSave--;throw new TypeError('Failed to fetch')}return r};
   if(p==='/rest/v1/household_members'&&m==='GET'){const hid=eq('household_id'),who=eq('user_id');return R(200,st.members.filter(x=>(hid?x.household_id===hid&&see(hid):true)&&(who?x.user_id===who&&who===uid&&see(x.household_id):true)&&(hid||who)))}
   if(p==='/rest/v1/dogs'){if(m==='GET'){const hid=eq('household_id');return R(200,see(hid)?st.dogs.filter(d=>d.household_id===hid):[])}
    if(m==='POST'){for(const d of body){if(!mem(d.household_id))return R(403,{code:'42501',message:'new row violates row-level security policy for table "dogs"'});st.dogs.push({id:crypto.randomUUID(),archived:false,care_notes:null,created_at:new Date(Date.now()+st.dogs.length).toISOString(),...d})}return R(201)}
-   if(m==='PATCH'){const d=st.dogs.find(x=>x.id===eq('id'));if(!d||!mem(d.household_id))return R(204);if(body.care_notes&&body.care_notes.length>500)return R(400,{message:'violates check constraint'});Object.assign(d,body);return R(204)}}
+   if(m==='PATCH'){const d=st.dogs.find(x=>x.id===eq('id'));if(!d||!mem(d.household_id))return R(204);if(st.failDogPatch)return R(500,{message:'database error'});if(body.care_notes&&body.care_notes.length>500)return R(400,{message:'violates check constraint'});Object.assign(d,body);return R(204)}}
   if(p==='/rest/v1/care_events'){
    if(m==='GET'){const hid=eq('household_id');let r=mem(hid)?st.events.filter(e=>e.household_id===hid):guest(hid)?st.events.filter(e=>e.household_id===hid&&recent(e)):[];r=[...r].sort((a,b)=>Date.parse(b.occurred_at)-Date.parse(a.occurred_at));const off=+q.get('offset')||0,lim=Math.min(+q.get('limit')||1000,1000);return R(200,r.slice(off,off+lim))}
    if(m==='POST'){const ign=/ignore-duplicates/.test(h.Prefer||'');const add=[];for(const e of body){

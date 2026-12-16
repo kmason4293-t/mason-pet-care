@@ -4,7 +4,7 @@ const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'h
 const w=dom.window,d=w.document;let pass=0,fail=0;const ok=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
-ok('renders 3 nav tabs (no placeholder tabs)',d.querySelectorAll('nav button').length===3);
+ok('renders 4 nav tabs (no placeholder tabs)',d.querySelectorAll('nav button').length===4&&[...d.querySelectorAll('nav button')].map(b=>b.textContent).join('|').includes('Trends'));
 ok('renders 3 dog cards',d.querySelectorAll('.dog').length===3);
 d.querySelectorAll('section button').forEach(b=>{if(b.textContent==='All dogs')b.click()});
 d.querySelectorAll('.act').forEach(b=>{if(b.textContent.includes('Feed'))b.click()});

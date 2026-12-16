@@ -4,7 +4,7 @@
 - RLS on every table; membership checks in a private schema; outsiders see nothing, signed-out users are refused.
 - Server-forced timestamps, future-event rejection, cross-household FK protection, input length limits, owner-only member/dog management, audit log.
 - Only the publishable key is in the frontend; secret scanner test blocks leaks. CSP limits connections to one named Supabase host.
-- CSV export neutralizes formula injection. Household data is never written to device storage in cloud mode.
+- CSV export neutralizes formula injection. In cloud mode the phone keeps only (a) unsent entries (`mpc-queue`: dog id, activity, outcome, note, time, your user id) and (b) a minimal dog list (`mpc-cache`: ids, names, ages, breeds, weights; no notes, photos, records or tokens). Both are removed on sign-out (two-tap confirm if entries are unsent), and another user on the same phone cannot see or send them. The server revalidates every queued entry under row-level security when it is sent.
 - Private photo bucket: 5 MB, image types only, member-only.
 
 ## Results actually run

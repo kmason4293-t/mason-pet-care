@@ -6,7 +6,8 @@
 | phase1 (local mode) | 8 PASS |
 | qa | 45/45 |
 | tracking (Day check, Behavior, Mobility, Trends) | 17/17 |
-| cloud front end vs mock server | 58/58 |
+| cloud front end vs mock server | 79/79 |
+| real Chromium offline run (service worker, offline reload, reconnect) | 13/13 |
 | rls (local Postgres) | 95/95 |
 | app-security | 14/14 |
 | secrets | 9/9 |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 – offline entry queue
+- If the phone has no signal, a feeding, walk, day check and so on is **saved on the phone** and sent automatically when it is back online (also on "Send now"). Entries show "waiting to send"; a banner counts them.
+- Safe to resend: every entry has a fixed id, so a lost reply or a retry never makes a duplicate. The server still stamps its own time; the time you chose (or "now" when you tapped) is kept.
+- An entry the server refuses (for example a phone clock set in the future) is shown as "not accepted" with the reason, with Try again or Discard. It never blocks the others.
+- Undo or Void on an entry that has not been sent just removes it from the phone.
+- Opening the app with no signal works after at least one earlier online load on that phone: dog names and the waiting entries are kept; the app says it cannot reach the server.
+- Signing out with unsent entries asks first (two taps), then clears them. Another person signing in on the same phone cannot see or send them.
+- Still needs a connection: voids of sent entries, dog edits, photos, guest codes, household actions.
+- The phone now keeps `mpc-queue` (unsent entries) and `mpc-cache` (dog ids, names, ages, breeds, weights only: no notes, photos, records or tokens).
+- Tests: cloud suite 79 (mock), new real-Chromium offline run 13 (service worker, offline reload, reconnect).
+
 ## 0.3.0 – dog photos and wellbeing tracking
 - **Dog photos:** More → each dog → Add a photo. Photos are resized to 800 px JPEG on the phone (hidden camera data such as location is removed), stored in the private bucket under the household's folder, and shown only to owners and caregivers through their own sign-in. Replace or remove at any time; old files are deleted. Cloud mode only. Guests see the emoji.
 - **How was today?** One-tap Good / Okay / Bad per dog on Home (for Gunner's good and bad days). Also available as the Day check quick action.

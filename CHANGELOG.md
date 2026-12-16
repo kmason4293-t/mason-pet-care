@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1 – photo picker fix
+- Photos for Willow and Huckleberry never reached the server: the picker only allowed JPEG, PNG and WebP and silently turned away other phone formats (for example HEIC) or files with no type. It now accepts any image the phone can open, converts it to JPEG on the phone, and says exactly why if the phone cannot open one.
+
 ## 0.4.0 – offline entry queue
 - If the phone has no signal, a feeding, walk, day check and so on is **saved on the phone** and sent automatically when it is back online (also on "Send now"). Entries show "waiting to send"; a banner counts them.
 - Safe to resend: every entry has a fixed id, so a lost reply or a retry never makes a duplicate. The server still stamps its own time; the time you chose (or "now" when you tapped) is kept.

@@ -19,4 +19,10 @@
 17. Guest cannot see Void, dog editing, downloads or household settings; History shows only the last 2 days.
 18. Owner taps End all guest access (twice); the guest's phone shows "guest access has ended" within ~30 s; the old code is refused.
 19. Wrong or expired code shows a clear message and leaves nothing signed in.
-20. Layout on the smallest and largest phones you own; dark mode.
+20. Photos: More → Add a photo on an iPhone (camera and library), on Android; the picture appears on Home and More; Leah sees it on her phone; Replace and Remove work; a guest sees the emoji.
+21. Photo of a large/HEIC picture from the iPhone camera uploads (the app asks for JPEG/PNG/WebP, so iOS converts).
+22. Tap Good/Okay/Bad under "How was today?" for each dog; change one; Undo within 6 seconds; check Trends the next day.
+23. Log Behavior entries for Willow at different times of day (use "change the time" for earlier ones) and confirm the time-of-day bars and the "most unusual behavior" sentence make sense.
+24. Log Mobility entries for Huckleberry; check weekly counts.
+25. Trends → Copy summary, paste into Notes; readable and correct.
+26. Layout on the smallest and largest phones you own; dark mode.

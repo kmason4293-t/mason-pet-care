@@ -9,6 +9,13 @@
 - Health tracking, medications (none are pre-loaded; no doses invented), schedules, inventory, vet reports, memory journal, photo UI, calendar, add/remove-dog UI.
 - Live Google Sheets sync (use `care_log` or CSV).
 
+**Photos and trends (v0.3.0)**
+- Photo upload and display were tested against the mock server, the database rules (local and live) and a real browser for the resize step; not yet with the live Storage service end to end or on a real phone camera.
+- Photos need the signed-in session, so they appear a moment after the page loads, and are not available offline.
+- Trends counts only what is logged. Days nobody rated show as blank, not good or bad. Patterns appear after about three entries.
+- Behavior and mobility outcome lists are fixed. "Other" with free text is available but is not summarized in Trends beyond its label.
+- No reminders or push notifications yet.
+
 **Guest access**
 - Needs "Allow anonymous sign-ins" turned on in Supabase. Not tested live end to end (sandbox cannot reach the project); database rules were tested live (40/40, rolled back) and the app against a mock.
 - A code works for anyone who has it until it expires or you end access. Codes are 12 hex characters (about 48 bits) and rely on Supabase's sign-in rate limits against guessing.

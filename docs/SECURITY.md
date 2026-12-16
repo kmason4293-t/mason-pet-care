@@ -12,6 +12,11 @@
 - Hosted project attack test (rolled back): 47/47; `care_log` view 7/7; insert/correction rules 6/6.
 - Supabase advisors: 2 WARN, both intentional (the two RPCs, which check membership/ownership inside).
 
+## Photos (v0.3.0)
+- Private bucket, 5 MB and image types only, folder per household; members only (guests excluded). Local DB tests cover read/upload/delete by member, outsider, guest and signed-out; live database checks (rolled back) passed 9 of 9 that Supabase allows from SQL. Supabase blocks direct SQL deletes on storage for everyone, so delete is only possible through its Storage API, which applies the same policy.
+- The app re-encodes every photo in the browser (strips EXIF/location), only requests paths that match `<household uuid>/<file>`, and loads images as blobs with the user's own token. The page's content policy allows `blob:` images only for this.
+- Wellbeing entries reuse existing event types (Comfort, Behavior, Mobility) so they inherit all event protections (immutable, server timestamps, household isolation).
+
 ## Guest access (v0.2.0)
 - Local DB suite 90/90 (45 guest-related checks added); hosted attack test 40/40 (rolled back). Tests caught one real bug: guests were counted as full members until `is_member` was redefined.
 - Guests: cannot read other households, edit/add dogs, void others' entries, read audit log, upload photos, create households, add members, create codes, or end access.

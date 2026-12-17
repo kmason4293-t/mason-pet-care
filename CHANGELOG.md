@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 – Snack button and edit history
+- New **Snack** button in Quick care: Eggs, Apple, Berries, Carrots, Banana, Green beans, Pumpkin, Plain chicken, Peanut butter, Dog treat, or Other. It saves as a Feed entry with meal Snack, so it still counts toward the Home snack check and the care log. If a dog has the food on its Never give list, the app asks before saving.
+- **Press and hold** an entry in History (or tap its **Edit** button) to change the food or outcome, meal, time or notes. The old entry stays in History crossed out and the corrected one is added, so nothing is lost. Not available to guests or while offline.
+- Once you add a note or change the time, tapping an outcome only selects it. A **✓ Save** button appears so nothing is sent until you say you are ready. With no note or time change, one tap still saves as before. The edit sheet has **✓ Save changes**.
+- No database change.
+
 ## 0.11.0 – archive dogs
 - Edit profile → **Archive**. It asks first, then the dog leaves Home, Trends and the meal list. All past records stay in History (with the dog's name) and in backups. Nothing is deleted.
 - More → **Archived dogs** has a "Bring back" button for each. The last active dog cannot be archived. Guests cannot archive.

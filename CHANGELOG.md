@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 – expected snacks
+- A dog can now have an expected Snack in More (Breakfast, Lunch, Dinner, Snack). The Home card is "Meals and snacks today" and counts a snack once one is logged. Gunner is set to breakfast, dinner and a snack; Willow and Huckleberry stay at one meal. Snacks you log for a dog without one set are still saved and just do not count toward the day.
+- Database constraint widened (applied to the hosted project; `supabase/upgrade-dog-meals.sql` updated).
+
 ## 0.8.0 – meal routines
 - More → each dog has **Meals each day**: Breakfast, Lunch, Dinner (tap to turn each on or off). The Home "Meals today" card, its ring and its checklist follow those choices, so the count is no longer fixed at 4. A dog with no meals set shows "no set meals".
 - The Feed screen has a Lunch button next to Breakfast, Dinner and Snack, and picks a sensible default from the time of day and the dogs chosen. Snack never counts toward the day's meals.

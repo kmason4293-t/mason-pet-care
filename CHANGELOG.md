@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 – vibrant, more polished look
+- All eight themes are more saturated (colored page background, stronger buttons and highlights). Every button and banner uses text that meets WCAG AA contrast (4.5:1 or better), checked by calculation. Dog colors are also brighter (green, violet, amber) and every entry still names its dog, so color is never the only cue.
+- Serif headings, softer card shadows, and a themed header banner with a paw-print pattern on Home.
+- Dog photos sit in gold arch picture frames. The frames are the dog selector on Home, and appear on the dog profiles in More. Dogs without a photo show their emoji in the same frame.
+
 ## 0.5.2 – clearer meals card
 - The Home card is now "Meals today", reads "1 of 4 meals served" and lists each dog with a checkbox per meal (Gunner: breakfast, dinner; Willow: breakfast; Huckleberry: breakfast). "Served" means the food was put down, not that it was all eaten.
 

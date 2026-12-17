@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2 – clearer meals card
+- The Home card is now "Meals today", reads "1 of 4 meals served" and lists each dog with a checkbox per meal (Gunner: breakfast, dinner; Willow: breakfast; Huckleberry: breakfast). "Served" means the food was put down, not that it was all eaten.
+
 ## 0.5.1 – pastel and pink themes
 - Four more themes in More → Color theme: Blush (soft pink), Rose (deeper pink), Mint and Lilac. Pastel backgrounds and highlights; button colors are kept dark enough for white text to stay readable.
 

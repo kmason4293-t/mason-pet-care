@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0 – meal routines
+- More → each dog has **Meals each day**: Breakfast, Lunch, Dinner (tap to turn each on or off). The Home "Meals today" card, its ring and its checklist follow those choices, so the count is no longer fixed at 4. A dog with no meals set shows "no set meals".
+- The Feed screen has a Lunch button next to Breakfast, Dinner and Snack, and picks a sensible default from the time of day and the dogs chosen. Snack never counts toward the day's meals.
+- Shared by the household: both caregivers see the same routine. Guests see the Home card but cannot edit it.
+- Database: `supabase/upgrade-dog-meals.sql` (already applied to the hosted project). Your dogs kept their previous setup: Gunner breakfast and dinner, Willow and Huckleberry breakfast.
+
 ## 0.7.0 – Accident quick action
 - New **Accident** button in Quick care: Peed inside, Pooped inside, Vomited, Diarrhea, Peed and pooped inside, Other mess. Add a note for details. It saves in three taps like the others.
 - Trends shows accidents per dog (count, last 7 days vs the 7 before, most common) and the vet summary includes them. No diagnosis or advice.

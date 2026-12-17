@@ -43,6 +43,9 @@ const ev=(h,d,who,col,val)=>`insert into care_events(household_id,dog_id,caregiv
  r=await as(db,A,`select * from audit_log where table_name='dogs'`);ok('dog deletion is audited and visible to owner',r.n===1);
  r=await as(db,B,`select * from audit_log`);ok('non-owner cannot read audit log',r.err||r.n===0);
  r=await as(db,A,`update dogs set household_id='${H2}' where id='${D1}' returning id`);ok('dog cannot be moved to another household',r.err||r.n===0);
+ r=await as(db,A,`update dogs set meals=array['Breakfast','Lunch'] where id='${D1}' returning id`);ok('a member can set a dog\'s meals',!r.err&&r.n===1);
+ r=await as(db,A,`update dogs set meals=array['Brunch'] where id='${D1}' returning id`);ok('unknown meal names rejected',!!r.err);
+ r=await as(db,C,`update dogs set meals=array['Dinner'] where id='${D1}' returning id`);ok('outsider cannot change another household\'s meals',r.n===0);
  r=await as(db,C,`update dogs set name='x' where id='${D1}' returning id`);ok('outsider cannot edit another household\'s dog',r.n===0);
  r=await as(db,C,`insert into household_members(household_id,user_id,display_name,role) values('${H1}','${C}','Me','owner')`);ok('cannot add yourself to a household',!!r.err);
  r=await as(db,B,`update household_members set role='owner' where user_id='${B}' returning user_id`);ok('caregiver cannot promote self to owner',r.err||r.n===0);

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.2 – light mode by default
+- More → Color theme has a Light / Auto / Dark switch. Light is the default, even when the phone itself is set to dark. Auto follows the phone. Saved on each phone (`mpc-mode`).
+
 ## 0.6.1
 - Removed the gold picture frame. Dog photos keep the larger size, as rounded squares with a soft shadow.
 

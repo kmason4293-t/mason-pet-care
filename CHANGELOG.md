@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.0 – color themes
+- More → Color theme: Forest (the original), Ocean, Sunset or Plum. Changes the buttons, highlights, background and phone toolbar color, in light and dark mode. Saved on that phone only (`mpc-theme`, no personal data); each person picks their own. Dog colors stay the same so each dog is always recognizable.
+
 ## 0.4.2 – easier-to-read History
 - Each entry shows an emoji for the task (🥣 feed, 💧 water, 🌳 bathroom, 🦮 walk, and so on) on a tile in the dog's color, and the whole row is tinted and edged in that color. The dog's name is bold underneath.
 - A legend at the top shows each dog's photo or emoji and color. Entries are grouped under Today, Yesterday and dated headings, so the date is no longer repeated on every row. Void is a smaller button.

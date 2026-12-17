@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 – dog profiles
+- More → **Edit profile** for each dog: name, breed, age, **Favorites** (toys, places, anything), **Foods they like**, **Foods they do not like**, and **Never give** (allergies or vet says no). Each is a short list of tags (up to 20, duplicates removed).
+- Typing a food that is commonly listed as unsafe for dogs (grapes, chocolate, onion and similar) into "Foods they like" shows a heads-up. It never blocks saving. A few tap-to-add ideas are shown with a note to check with your vet. The app does not decide what is safe for any particular dog.
+- Guests can see the profile chips (including Never give) but cannot edit them.
+- Database: `dogs.favorites`, `food_likes`, `food_dislikes`, `food_avoid` with size limits (`supabase/upgrade-dog-profile.sql`, already applied to the hosted project).
+
 ## 0.9.0 – photo positioning and zoom
 - More → **Adjust photo**: drag the picture or use the Zoom / left-right / up-down sliders, with a live preview. Reset puts it back. The framing is saved on the dog and applies everywhere the photo shows; the original photo is never cropped or changed. Uploading a new photo resets the framing.
 - Database: `dogs.photo_x`, `photo_y` (0-100) and `photo_zoom` (1-3), with limits (`supabase/upgrade-photo-framing.sql`, already applied to the hosted project).

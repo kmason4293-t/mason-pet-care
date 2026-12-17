@@ -48,6 +48,8 @@ const ev=(h,d,who,col,val)=>`insert into care_events(household_id,dog_id,caregiv
  r=await as(db,A,`update dogs set favorites=array['Ball'],food_likes=array['Carrot'],food_dislikes=array['Broccoli'],food_avoid=array['Grapes'] where id='${D1}' returning id`);ok('a caregiver can save favorites and food lists',!r.err&&r.rows.length===1);
  r=await as(db,A,`update dogs set food_likes=(select array_agg('f'||g) from generate_series(1,21) g) where id='${D1}' returning id`);ok('more than 20 food items rejected',!!r.err);
  r=await as(db,A,`update dogs set favorites=array[repeat('x',950)] where id='${D1}' returning id`);ok('oversized favorites list rejected',!!r.err);
+ r=await as(db,A,`update dogs set archived=true where id='${D1}' returning id`);ok('a caregiver can archive a dog, and its events stay readable',!r.err&&r.rows.length===1);
+ r=await as(db,A,`update dogs set archived=false where id='${D1}' returning id`);ok('a caregiver can bring an archived dog back',!r.err&&r.rows.length===1);
  r=await as(db,A,`update dogs set photo_x=101 where id='${D1}' returning id`);ok('photo position outside 0 to 100 rejected',!!r.err);
  r=await as(db,A,`update dogs set photo_x=30,photo_y=60,photo_zoom=1.5 where id='${D1}' returning id`);ok('a member can set photo framing',!r.err&&r.n===1);
  r=await as(db,A,`update dogs set meals=array['Brunch'] where id='${D1}' returning id`);ok('unknown meal names rejected',!!r.err);

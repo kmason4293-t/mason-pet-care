@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.0 – archive dogs
+- Edit profile → **Archive**. It asks first, then the dog leaves Home, Trends and the meal list. All past records stay in History (with the dog's name) and in backups. Nothing is deleted.
+- More → **Archived dogs** has a "Bring back" button for each. The last active dog cannot be archived. Guests cannot archive.
+
 ## 0.10.0 – dog profiles
 - More → **Edit profile** for each dog: name, breed, age, **Favorites** (toys, places, anything), **Foods they like**, **Foods they do not like**, and **Never give** (allergies or vet says no). Each is a short list of tags (up to 20, duplicates removed).
 - Typing a food that is commonly listed as unsafe for dogs (grapes, chocolate, onion and similar) into "Foods they like" shows a heads-up. It never blocks saving. A few tap-to-add ideas are shown with a note to check with your vet. The app does not decide what is safe for any particular dog.

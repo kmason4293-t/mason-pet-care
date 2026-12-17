@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1
+- Removed the gold picture frame. Dog photos keep the larger size, as rounded squares with a soft shadow.
+
 ## 0.6.0 – vibrant, more polished look
 - All eight themes are more saturated (colored page background, stronger buttons and highlights). Every button and banner uses text that meets WCAG AA contrast (4.5:1 or better), checked by calculation. Dog colors are also brighter (green, violet, amber) and every entry still names its dog, so color is never the only cue.
 - Serif headings, softer card shadows, and a themed header banner with a paw-print pattern on Home.

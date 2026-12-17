@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 – easier-to-read History
+- Each entry shows an emoji for the task (🥣 feed, 💧 water, 🌳 bathroom, 🦮 walk, and so on) on a tile in the dog's color, and the whole row is tinted and edged in that color. The dog's name is bold underneath.
+- A legend at the top shows each dog's photo or emoji and color. Entries are grouped under Today, Yesterday and dated headings, so the date is no longer repeated on every row. Void is a smaller button.
+
 ## 0.4.1 – photo picker fix
 - Photos for Willow and Huckleberry never reached the server: the picker only allowed JPEG, PNG and WebP and silently turned away other phone formats (for example HEIC) or files with no type. It now accepts any image the phone can open, converts it to JPEG on the phone, and says exactly why if the phone cannot open one.
 

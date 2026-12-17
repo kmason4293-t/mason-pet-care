@@ -1,5 +1,6 @@
 -- Family Care Log schema v1 (Postgres / Supabase). One household = one person being cared for.
--- Roles: owner = family (edit everything), guest = agency caregiver via a time-limited code (read reference, tick the checklist, add log entries).
+-- Everyone signs in with an email account. 'owner' = the account that started the care log (never expires); 'guest' = anyone who joined with a join code (expires).
+-- Every member starts in caregiver mode (read, tick the checklist, add log entries). The family PIN opens family mode for 30 minutes (edit everything, void, trends).
 create table households(id uuid primary key default gen_random_uuid(), name text not null check (char_length(name) between 1 and 80), time_zone text not null default 'America/New_York', created_at timestamptz not null default now());
 create table household_members(household_id uuid references households on delete cascade, user_id uuid references auth.users on delete cascade, display_name text not null check (char_length(display_name) between 1 and 40), role text not null default 'owner' check (role in ('owner','guest')), expires_at timestamptz, unlocked_until timestamptz, primary key(household_id,user_id), constraint guest_has_expiry check (role<>'guest' or expires_at is not null));
 create table guest_codes(id uuid primary key default gen_random_uuid(), household_id uuid not null references households on delete cascade, code_hash text not null unique, created_by uuid references auth.users on delete set null, expires_at timestamptz not null, revoked_at timestamptz, created_at timestamptz not null default now());
@@ -23,22 +24,23 @@ create index on entries(by_user); create index on entries(voided_by); create ind
 
 create schema private;
 revoke all on schema private from public, anon; grant usage on schema private to authenticated;
--- Family = a signed-in family account, OR a paired device that entered the family PIN in the last 30 minutes.
-create function private.is_owner(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from household_members where household_id=h and user_id=auth.uid() and (role='owner' or (role='guest' and expires_at>now() and unlocked_until>now()))) $$;
-create function private.is_guest(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from household_members where household_id=h and user_id=auth.uid() and role='guest' and expires_at>now()) $$;
-create function private.can_log(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select private.is_owner(h) or private.is_guest(h) $$;
-revoke all on function private.is_owner(uuid), private.is_guest(uuid), private.can_log(uuid) from public, anon; grant execute on function private.is_owner(uuid), private.is_guest(uuid), private.can_log(uuid) to authenticated;
+-- A member = a signed-in account that belongs to the care log (owner, or a guest whose join code has not run out).
+create function private.is_member(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from household_members where household_id=h and user_id=auth.uid() and (role='owner' or (role='guest' and expires_at>now()))) $$;
+-- Family mode = a member who entered the PIN in the last 30 minutes. Nobody is family mode by default.
+create function private.is_owner(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from household_members where household_id=h and user_id=auth.uid() and unlocked_until>now() and (role='owner' or (role='guest' and expires_at>now()))) $$;
+create function private.can_log(h uuid) returns boolean language sql stable security definer set search_path=public as $$ select private.is_member(h) $$;
+revoke all on function private.is_owner(uuid), private.is_member(uuid), private.can_log(uuid) from public, anon; grant execute on function private.is_owner(uuid), private.is_member(uuid), private.can_log(uuid) to authenticated;
 
-create function create_household(hname text, my_name text, pname text default '') returns uuid language plpgsql security definer set search_path=public as $$ declare h uuid; begin
+create function create_household(hname text, my_name text, pname text, pin text) returns uuid language plpgsql security definer set search_path=public as $$ declare h uuid; s text; begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
-  insert into households(name) values(hname) returning id into h;
-  insert into household_members(household_id,user_id,display_name,role) values(h,auth.uid(),my_name,'owner');
-  insert into profile(household_id,person_name) values(h,coalesce(pname,'')); return h; end $$;
-create function add_member_by_email(h uuid, member_email text, dname text) returns void language plpgsql security definer set search_path=public as $$ declare u uuid; begin
-  if not private.is_owner(h) then raise exception 'owners only'; end if;
-  select id into u from auth.users where lower(email)=lower(trim(member_email));
-  if u is null then raise exception 'no account with that email yet'; end if;
-  insert into household_members(household_id,user_id,display_name,role) values(h,u,dname,'owner'); end $$;
+  if exists(select 1 from auth.users where id=auth.uid() and is_anonymous) then raise exception 'sign in with your email first'; end if;
+  if pin is null or pin !~ '^[0-9]{4,8}$' then raise exception 'the PIN must be 4 to 8 digits'; end if;
+  if my_name is null or char_length(btrim(my_name)) not between 1 and 40 then raise exception 'enter your name (1 to 40 characters)'; end if;
+  insert into households(name) values(left(coalesce(nullif(btrim(hname),''),'Our family'),80)) returning id into h;
+  insert into household_members(household_id,user_id,display_name,role,unlocked_until) values(h,auth.uid(),btrim(my_name),'owner',now()+interval '30 minutes');
+  insert into profile(household_id,person_name) values(h,left(coalesce(pname,''),60));
+  s:=encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex');
+  insert into household_secrets(household_id,pin_salt,pin_hash) values(h,s,encode(sha256(convert_to(s||pin,'UTF8')),'hex')); return h; end $$;
 
 -- Generic starting checklist (no personal details). The family edits it afterwards.
 create function seed_checklist(h uuid) returns int language plpgsql security definer set search_path=public as $$ declare n int:=0; r record; begin
@@ -84,7 +86,7 @@ create trigger members_audit after insert or update or delete on household_membe
 
 alter table households enable row level security; alter table household_members enable row level security; alter table profile enable row level security; alter table reference_items enable row level security; alter table checklist_items enable row level security; alter table checks enable row level security; alter table entries enable row level security; alter table audit_log enable row level security; alter table household_secrets enable row level security; alter table guest_codes enable row level security;
 create policy hh_read on households for select using (private.can_log(id));
-create policy mem_read on household_members for select using (user_id=auth.uid() or private.is_owner(household_id) or private.is_guest(household_id));
+create policy mem_read on household_members for select using (user_id=auth.uid() or private.is_member(household_id));
 create policy profile_read on profile for select using (private.can_log(household_id));
 create policy profile_update on profile for update using (private.is_owner(household_id)) with check (private.is_owner(household_id));
 create policy ref_read on reference_items for select using (private.can_log(household_id));
@@ -94,7 +96,7 @@ create policy items_write on checklist_items for all using (private.is_owner(hou
 create policy checks_read on checks for select using (private.can_log(household_id) and (private.is_owner(household_id) or day>=current_date-2));
 create policy checks_ins on checks for insert with check (private.can_log(household_id) and exists(select 1 from checklist_items i where i.id=item_id and i.household_id=checks.household_id));
 create policy checks_upd on checks for update using (private.can_log(household_id)) with check (private.can_log(household_id));
-create policy entries_read on entries for select using (private.is_owner(household_id) or (private.is_guest(household_id) and occurred_at>now()-interval '48 hours'));
+create policy entries_read on entries for select using (private.is_owner(household_id) or (private.is_member(household_id) and occurred_at>now()-interval '48 hours'));
 create policy entries_ins on entries for insert with check (private.can_log(household_id) and (by_user=auth.uid() or by_user is null));
 create policy entries_void on entries for update using (private.is_owner(household_id)) with check (private.is_owner(household_id));
 create policy audit_read on audit_log for select using (private.is_owner(household_id));
@@ -105,8 +107,8 @@ grant update(person_name,weight_alert_lbs,weight_alert_days,fluids_goal_cups,upd
 grant insert,update,delete on reference_items, checklist_items to authenticated;
 grant insert,update(status,note,updated_at) on checks to authenticated;
 grant insert on entries to authenticated; grant update(voided_at,voided_by) on entries to authenticated;
-revoke all on function create_household(text,text,text), add_member_by_email(uuid,text,text), seed_checklist(uuid) from public, anon;
-grant execute on function create_household(text,text,text), add_member_by_email(uuid,text,text), seed_checklist(uuid) to authenticated;
+revoke all on function create_household(text,text,text,text), seed_checklist(uuid) from public, anon;
+grant execute on function create_household(text,text,text,text), seed_checklist(uuid) to authenticated;
 
 create function create_guest_code(h uuid, days int default 7) returns jsonb language plpgsql security definer set search_path=public as $$ declare raw text; exp timestamptz; begin
   if not private.is_owner(h) then raise exception 'owners only'; end if;
@@ -117,7 +119,7 @@ create function create_guest_code(h uuid, days int default 7) returns jsonb lang
   return jsonb_build_object('code',substr(raw,1,4)||'-'||substr(raw,5,4)||'-'||substr(raw,9,4),'expires_at',exp); end $$;
 create function redeem_guest_code(code text, guest_name text) returns uuid language plpgsql security definer set search_path=public as $$ declare gc guest_codes; nm text:=btrim(guest_name); begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
-  if not exists(select 1 from auth.users where id=auth.uid() and is_anonymous) then raise exception 'codes are for caregiver sessions only'; end if;
+  if exists(select 1 from auth.users where id=auth.uid() and is_anonymous) then raise exception 'sign in with your email first'; end if;
   if nm is null or char_length(nm) not between 1 and 40 then raise exception 'enter a name (1 to 40 characters)'; end if;
   select * into gc from guest_codes where code_hash=encode(sha256(convert_to(upper(regexp_replace(coalesce(code,''),'[^A-Za-z0-9]','','g')),'UTF8')),'hex') and revoked_at is null and expires_at>now();
   if not found then raise exception 'invalid or expired code'; end if;
@@ -135,16 +137,16 @@ create function end_guest_access(h uuid) returns void language plpgsql security 
 revoke all on function create_guest_code(uuid,int), redeem_guest_code(text,text), guest_status(uuid), end_guest_access(uuid) from public, anon;
 grant execute on function create_guest_code(uuid,int), redeem_guest_code(text,text), guest_status(uuid), end_guest_access(uuid) to authenticated;
 
--- Family PIN. The PIN is checked on the server; 5 wrong tries lock it for 15 minutes. Unlocking lasts 30 minutes.
+-- Family PIN. Checked on the server; 5 wrong tries lock it for 15 minutes. Unlocking lasts 30 minutes.
 create function set_pin(h uuid, pin text) returns void language plpgsql security definer set search_path=public as $$ declare s text; begin
-  if not private.is_owner(h) then raise exception 'only family mode can set the PIN'; end if;
+  if not private.is_owner(h) then raise exception 'open family mode first'; end if;
   if pin !~ '^[0-9]{4,8}$' then raise exception 'the PIN must be 4 to 8 digits'; end if;
   s:=encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex');
   insert into household_secrets(household_id,pin_salt,pin_hash,fails,locked_until) values(h,s,encode(sha256(convert_to(s||pin,'UTF8')),'hex'),0,null)
    on conflict (household_id) do update set pin_salt=excluded.pin_salt,pin_hash=excluded.pin_hash,fails=0,locked_until=null; end $$;
 create function unlock_family(h uuid, pin text) returns jsonb language plpgsql security definer set search_path=public as $$ declare sec household_secrets; u timestamptz; n int; begin
   -- Wrong tries are RETURNED, not raised, so the counter survives (a raised error would roll it back).
-  if not exists(select 1 from household_members where household_id=h and user_id=auth.uid() and role='guest' and expires_at>now()) then raise exception 'this device is not set up for the household'; end if;
+  if not private.is_member(h) then raise exception 'you are not part of this care log'; end if;
   select * into sec from household_secrets where household_id=h for update;
   if not found or sec.pin_hash is null then raise exception 'no family PIN has been set'; end if;
   if sec.locked_until is not null and sec.locked_until>now() then return jsonb_build_object('ok',false,'error','Too many wrong tries. Wait 15 minutes.','locked',true); end if;
@@ -155,9 +157,9 @@ create function unlock_family(h uuid, pin text) returns jsonb language plpgsql s
   update household_secrets set fails=0, locked_until=null where household_id=h;
   u:=now()+interval '30 minutes'; update household_members set unlocked_until=u where household_id=h and user_id=auth.uid(); return jsonb_build_object('ok',true,'until',u); end $$;
 create function lock_family(h uuid) returns void language plpgsql security definer set search_path=public as $$ begin
-  update household_members set unlocked_until=null where household_id=h and user_id=auth.uid() and role='guest'; end $$;
+  update household_members set unlocked_until=null where household_id=h and user_id=auth.uid(); end $$;
 create function extend_unlock(h uuid) returns timestamptz language plpgsql security definer set search_path=public as $$ declare u timestamptz; begin
-  update household_members set unlocked_until=now()+interval '30 minutes' where household_id=h and user_id=auth.uid() and role='guest' and unlocked_until>now() returning unlocked_until into u; return u; end $$;
+  update household_members set unlocked_until=now()+interval '30 minutes' where household_id=h and user_id=auth.uid() and unlocked_until>now() returning unlocked_until into u; return u; end $$;
 revoke all on function set_pin(uuid,text), unlock_family(uuid,text), lock_family(uuid), extend_unlock(uuid) from public, anon;
 grant execute on function set_pin(uuid,text), unlock_family(uuid,text), lock_family(uuid), extend_unlock(uuid) to authenticated;
 

@@ -2,7 +2,7 @@
 const {PGlite}=require('@electric-sql/pglite');const fs=require('fs'),path=require('path');
 const schema=path.join(__dirname,'../supabase/schema.sql');
 let pass=0,fail=0;const ok=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL ')+n)};
-const [A,B,C,G2]=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444'];
+const [A,B,C,G2,S5]=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555'];
 const H1='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',H2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const U=()=>crypto.randomUUID();
 async function boot(){const db=new PGlite();
@@ -11,9 +11,9 @@ async function boot(){const db=new PGlite();
  grant usage on schema auth,public to anon,authenticated;
  alter default privileges in schema public grant all on tables to anon,authenticated;alter default privileges in schema public grant all on functions to anon,authenticated;alter default privileges in schema public grant all on sequences to anon,authenticated;`);
  await db.exec(fs.readFileSync(schema,'utf8'));
- await db.exec(`insert into auth.users values('${A}','fam@x.test',false),('${B}',null,true),('${C}','other@x.test',false),('${G2}',null,true);
+ await db.exec(`insert into auth.users values('${A}','fam@x.test',false),('${B}','cg@x.test',false),('${C}','other@x.test',false),('${G2}',null,true),('${S5}','new@x.test',false);
   insert into households(id,name) values('${H1}','One'),('${H2}','Two');insert into profile(household_id) values('${H1}'),('${H2}');
-  insert into household_members(household_id,user_id,display_name,role) values('${H1}','${A}','Family','owner'),('${H2}','${C}','Other','owner');
+  insert into household_members(household_id,user_id,display_name,role,unlocked_until) values('${H1}','${A}','Family','owner',now()+interval '1 day'),('${H2}','${C}','Other','owner',now()+interval '1 day');
   insert into reference_items(household_id,section,title,body) values('${H1}','Contacts','Agency','555'),('${H2}','Contacts','Secret','x');
   insert into checklist_items(id,household_id,section,title) values('c1c1c1c1-c1c1-4c1c-8c1c-c1c1c1c1c1c1','${H1}','Morning','Eye drops'),('c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2','${H2}','Morning','Theirs');`);return db}
 const as=async(db,u,sql,p)=>{try{await db.exec(`set role ${u?'authenticated':'anon'};select set_config('request.jwt.claim.sub','${u||''}',false)`);const r=await db.query(sql,p);return{rows:r.rows,n:r.rows.length||r.affectedRows||0}}catch(e){return{err:e.message,rows:[],n:0}}finally{await db.exec('reset role')}};
@@ -27,9 +27,9 @@ const meal=(h,who,v=50,d='Breakfast')=>`insert into entries(household_id,kind,de
  // device pairing
  r=await as(db,A,`select create_guest_code('${H1}',365) as c`);const code=r.rows[0]&&r.rows[0].c.code;ok('family can make a long-lived device code',!!code);
  r=await as(db,A,`select create_guest_code('${H1}',400)`);ok('device code longer than 365 days refused',!!r.err);
- r=await as(db,B,`select redeem_guest_code('${code}','Caregiver') as h`);ok('a device redeems the code and joins',!r.err&&r.rows[0].h===H1);
- r=await as(db,G2,`select redeem_guest_code('AAAA-BBBB-CCCC','Nope')`);ok('a wrong code is refused',!!r.err);
- r=await as(db,A,`select redeem_guest_code('${code}','Fam')`);ok('a household owner account cannot redeem a device code',!!r.err);
+ r=await as(db,B,`select redeem_guest_code('${code}','Caregiver') as h`);ok('a signed-in caregiver redeems the code and joins',!r.err&&r.rows[0].h===H1);
+ r=await as(db,S5,`select redeem_guest_code('AAAA-BBBB-CCCC','Nope')`);ok('a wrong code is refused',!!r.err);
+ r=await as(db,G2,`select redeem_guest_code('${code}','Anon')`);ok('a session with no email cannot redeem a code',!!r.err);
  // caregiver mode
  r=await as(db,B,'select * from reference_items');ok('caregiver mode can read the reference pages',r.n===1);
  r=await as(db,B,'select * from checklist_items');ok('caregiver mode can read the checklist',r.n===1);
@@ -49,7 +49,7 @@ const meal=(h,who,v=50,d='Breakfast')=>`insert into entries(household_id,kind,de
  r=await as(db,B,`select by_name from entries where kind='meal' and by_user='${B}'`);ok('an entry keeps the name that was on the device at the time',r.rows[0]&&r.rows[0].by_name==='Caregiver');
  r=await as(db,B,`select set_my_name('${H1}','Pat')`);r=await as(db,B,meal(H1,B,75,'Lunch'));ok('after switching caregiver, new entries carry the new name and old ones keep theirs',!r.err&&r.rows[0].by_name==='Pat'&&(await as(db,B,`select count(*)::int n from entries where by_name='Caregiver'`)).rows[0].n===1);
  r=await as(db,B,`select set_my_name('${H1}','')`);ok('an empty name is refused',!!r.err);
- r=await as(db,G2,`select set_my_name('${H1}','Hacker')`);r=await as(db,A,`select count(*)::int n from household_members where display_name='Hacker'`);ok('a stranger cannot rename people',r.rows[0].n===0);
+ r=await as(db,S5,`select set_my_name('${H1}','Hacker')`);r=await as(db,A,`select count(*)::int n from household_members where display_name='Hacker'`);ok('a stranger cannot rename people',r.rows[0].n===0);
  r=await as(db,B,meal(H1,B,30));ok('meal percent must be 0/25/50/75/100',!!r.err);
  r=await as(db,B,meal(H1,A));ok('cannot log under someone else\'s name',!!r.err);
  r=await as(db,B,`insert into entries(household_id,kind,value,by_user) values('${H1}','weight',20,'${B}')`);ok('an impossible weight is refused',!!r.err);
@@ -65,13 +65,18 @@ const meal=(h,who,v=50,d='Breakfast')=>`insert into entries(household_id,kind,de
  r=await as(db,A,`insert into entries(household_id,kind,value,by_user,client_event_id) values('${H1}','fluid',2,'${A}','11111111-0000-4000-8000-000000000001')`);r=await as(db,A,`insert into entries(household_id,kind,value,by_user,client_event_id) values('${H1}','fluid',2,'${A}','11111111-0000-4000-8000-000000000001')`);ok('a resend of the same entry is rejected as a duplicate',!!r.err);
  // PIN
  r=await as(db,B,`select set_pin('${H1}','1234')`);ok('a caregiver device cannot set the PIN',!!r.err);
- r=await as(db,G2,`select create_household('Fresh','Me','Sam') as h`);ok('a brand-new device can start its own care log (no email needed)',!r.err&&!!r.rows[0].h);
- r=await as(db,G2,`select set_pin('${r.rows[0]?r.rows[0].h:H1}','1357')`);ok('the person who started it can set the PIN',!r.err);
- r=await as(db,G2,`select * from reference_items where household_id='${H1}'`);ok('and still cannot see anyone else\'s household',r.n===0);
+ r=await as(db,G2,`select create_household('Fresh','Me','Sam','1357')`);ok('a session with no email cannot start a care log',!!r.err);
+ r=await as(db,S5,`select create_household('Fresh','Me','Sam','12')`);ok('starting a care log needs a 4 to 8 digit PIN',!!r.err);
+ r=await as(db,S5,`select create_household('Fresh','Me','Sam','1357') as h`);const HN=r.rows[0]&&r.rows[0].h;ok('a signed-in account can start its own care log with a PIN',!r.err&&!!HN);
+ r=await as(db,S5,`select pin_hash from household_secrets`);ok('the PIN is not readable',!!r.err||r.n===0);
+ r=await as(db,S5,`update reference_items set body='x'`);r=await as(db,S5,`insert into reference_items(household_id,section,title) values('${HN}','a','b') returning id`);ok('right after starting, the creator is in family mode',!r.err&&r.n===1);
+ await db.exec(`update household_members set unlocked_until=null where household_id='${HN}'`);r=await as(db,S5,`insert into reference_items(household_id,section,title) values('${HN}','a','c')`);ok('once locked, even the creator is in caregiver mode',!!r.err);
+ r=await as(db,S5,`select unlock_family('${HN}','1357') as j`);ok('and the PIN brings family mode back for them',r.rows[0].j.ok===true);
+ r=await as(db,S5,`select * from reference_items where household_id='${H1}'`);ok('and they still cannot see anyone else\'s care log',r.n===0);
  r=await as(db,A,`select set_pin('${H1}','12ab')`);ok('a non-numeric PIN is refused',!!r.err);
  r=await as(db,A,`select set_pin('${H1}','2468')`);ok('family sets a PIN',!r.err);
  r=await as(db,A,`select * from household_secrets`);ok('even family cannot read the PIN hash',!!r.err||r.n===0);
- r=await as(db,G2,`select unlock_family('${H1}','2468')`);ok('an unpaired device cannot try the PIN',!!r.err);
+ r=await as(db,G2,`select unlock_family('${H1}','2468')`);ok('someone outside the care log cannot try the PIN',!!r.err);
  r=await as(db,B,`select unlock_family('${H1}','0000') as j`);ok('a wrong PIN is refused and counted',!r.err&&r.rows[0].j.ok===false&&r.rows[0].j.left===4);
  r=await as(db,B,`update reference_items set body='x' where household_id='${H1}' returning id`);ok('still cannot edit after a wrong PIN',r.n===0);
  for(let i=0;i<3;i++)await as(db,B,`select unlock_family('${H1}','1111')`);
@@ -87,6 +92,14 @@ const meal=(h,who,v=50,d='Breakfast')=>`insert into entries(household_id,kind,de
  await as(db,B,`select unlock_family('${H1}','2468')`);await db.exec(`update household_members set unlocked_until=now()-interval '1 minute' where user_id='${B}'`);
  r=await as(db,B,`update reference_items set body='late' where household_id='${H1}' returning id`);ok('family mode expires by itself after 30 minutes',r.n===0);
  r=await as(db,B,`select extend_unlock('${H1}') as u`);ok('an expired unlock cannot be extended',!r.err&&r.rows[0].u===null);
+ // the account that started it is locked until it enters the PIN, like everyone else
+ await db.exec(`update household_members set unlocked_until=null where user_id='${A}'`);
+ r=await as(db,A,`select * from reference_items`);ok('a locked owner can still read',r.n===1);
+ r=await as(db,A,`update reference_items set body='nope' where household_id='${H1}' returning id`);ok('a locked owner cannot edit',r.n===0);
+ r=await as(db,A,`select create_guest_code('${H1}',7)`);ok('a locked owner cannot make codes',!!r.err);
+ r=await as(db,A,`select unlock_family('${H1}','2468') as j`);ok('the owner unlocks with the PIN',r.rows[0].j.ok===true);
+ r=await as(db,A,`update reference_items set body='ok' where household_id='${H1}' returning id`);ok('and can then edit',r.n===1);
+ r=await as(db,A,`select end_guest_access('${H1}')`);r=await as(db,A,`select count(*)::int n from household_members where role='owner' and user_id='${A}'`);r=await as(db,A,`select * from reference_items`);ok('ending caregiver access never locks out the owner',r.n===1);
  // seed
  r=await as(db,B,`select seed_checklist('${H1}')`);ok('caregiver mode cannot seed the checklist',!!r.err);
  await db.exec(`delete from checklist_items where household_id='${H2}'`);r=await as(db,C,`select seed_checklist('${H2}') as n`);ok('family can load the starter checklist once',!r.err&&r.rows[0].n>20);

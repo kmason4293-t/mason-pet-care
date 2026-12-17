@@ -14,7 +14,13 @@ jobs:
       name: github-pages
     steps:
       - uses: actions/checkout@v4
+      - name: Assemble site (pet app at the root, family care log under /care/)
+        run: |
+          mkdir site
+          cp -r app/. site/
+          mkdir site/care
+          cp -r elder-care/app/. site/care/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: app
+          path: site
       - uses: actions/deploy-pages@v4

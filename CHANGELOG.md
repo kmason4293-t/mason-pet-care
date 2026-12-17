@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0 – photo positioning and zoom
+- More → **Adjust photo**: drag the picture or use the Zoom / left-right / up-down sliders, with a live preview. Reset puts it back. The framing is saved on the dog and applies everywhere the photo shows; the original photo is never cropped or changed. Uploading a new photo resets the framing.
+- Database: `dogs.photo_x`, `photo_y` (0-100) and `photo_zoom` (1-3), with limits (`supabase/upgrade-photo-framing.sql`, already applied to the hosted project).
+
 ## 0.8.1 – expected snacks
 - A dog can now have an expected Snack in More (Breakfast, Lunch, Dinner, Snack). The Home card is "Meals and snacks today" and counts a snack once one is logged. Gunner is set to breakfast, dinner and a snack; Willow and Huckleberry stay at one meal. Snacks you log for a dog without one set are still saved and just do not count toward the day.
 - Database constraint widened (applied to the hosted project; `supabase/upgrade-dog-meals.sql` updated).

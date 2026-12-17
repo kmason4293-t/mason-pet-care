@@ -29,7 +29,7 @@ const meal=(h,who,v=50,d='Breakfast')=>`insert into entries(household_id,kind,de
  r=await as(db,A,`select create_guest_code('${H1}',400)`);ok('device code longer than 365 days refused',!!r.err);
  r=await as(db,B,`select redeem_guest_code('${code}','Caregiver') as h`);ok('a device redeems the code and joins',!r.err&&r.rows[0].h===H1);
  r=await as(db,G2,`select redeem_guest_code('AAAA-BBBB-CCCC','Nope')`);ok('a wrong code is refused',!!r.err);
- r=await as(db,A,`select redeem_guest_code('${code}','Fam')`);ok('a real (email) account cannot redeem a device code',!!r.err);
+ r=await as(db,A,`select redeem_guest_code('${code}','Fam')`);ok('a household owner account cannot redeem a device code',!!r.err);
  // caregiver mode
  r=await as(db,B,'select * from reference_items');ok('caregiver mode can read the reference pages',r.n===1);
  r=await as(db,B,'select * from checklist_items');ok('caregiver mode can read the checklist',r.n===1);
@@ -65,6 +65,9 @@ const meal=(h,who,v=50,d='Breakfast')=>`insert into entries(household_id,kind,de
  r=await as(db,A,`insert into entries(household_id,kind,value,by_user,client_event_id) values('${H1}','fluid',2,'${A}','11111111-0000-4000-8000-000000000001')`);r=await as(db,A,`insert into entries(household_id,kind,value,by_user,client_event_id) values('${H1}','fluid',2,'${A}','11111111-0000-4000-8000-000000000001')`);ok('a resend of the same entry is rejected as a duplicate',!!r.err);
  // PIN
  r=await as(db,B,`select set_pin('${H1}','1234')`);ok('a caregiver device cannot set the PIN',!!r.err);
+ r=await as(db,G2,`select create_household('Fresh','Me','Sam') as h`);ok('a brand-new device can start its own care log (no email needed)',!r.err&&!!r.rows[0].h);
+ r=await as(db,G2,`select set_pin('${r.rows[0]?r.rows[0].h:H1}','1357')`);ok('the person who started it can set the PIN',!r.err);
+ r=await as(db,G2,`select * from reference_items where household_id='${H1}'`);ok('and still cannot see anyone else\'s household',r.n===0);
  r=await as(db,A,`select set_pin('${H1}','12ab')`);ok('a non-numeric PIN is refused',!!r.err);
  r=await as(db,A,`select set_pin('${H1}','2468')`);ok('family sets a PIN',!r.err);
  r=await as(db,A,`select * from household_secrets`);ok('even family cannot read the PIN hash',!!r.err||r.n===0);

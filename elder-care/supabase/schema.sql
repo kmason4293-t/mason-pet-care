@@ -31,7 +31,6 @@ revoke all on function private.is_owner(uuid), private.is_guest(uuid), private.c
 
 create function create_household(hname text, my_name text, pname text default '') returns uuid language plpgsql security definer set search_path=public as $$ declare h uuid; begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
-  if exists(select 1 from auth.users where id=auth.uid() and is_anonymous) then raise exception 'guests cannot create households'; end if;
   insert into households(name) values(hname) returning id into h;
   insert into household_members(household_id,user_id,display_name,role) values(h,auth.uid(),my_name,'owner');
   insert into profile(household_id,person_name) values(h,coalesce(pname,'')); return h; end $$;
@@ -138,7 +137,7 @@ grant execute on function create_guest_code(uuid,int), redeem_guest_code(text,te
 
 -- Family PIN. The PIN is checked on the server; 5 wrong tries lock it for 15 minutes. Unlocking lasts 30 minutes.
 create function set_pin(h uuid, pin text) returns void language plpgsql security definer set search_path=public as $$ declare s text; begin
-  if not exists(select 1 from household_members where household_id=h and user_id=auth.uid() and role='owner') then raise exception 'only a signed-in family account can set the PIN'; end if;
+  if not private.is_owner(h) then raise exception 'only family mode can set the PIN'; end if;
   if pin !~ '^[0-9]{4,8}$' then raise exception 'the PIN must be 4 to 8 digits'; end if;
   s:=encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex');
   insert into household_secrets(household_id,pin_salt,pin_hash,fails,locked_until) values(h,s,encode(sha256(convert_to(s||pin,'UTF8')),'hex'),0,null)

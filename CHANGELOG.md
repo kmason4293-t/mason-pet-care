@@ -1,7 +1,10 @@
 # Changelog
 
+## 0.5.1 – pastel and pink themes
+- Four more themes in More → Color theme: Blush (soft pink), Rose (deeper pink), Mint and Lilac. Pastel backgrounds and highlights; button colors are kept dark enough for white text to stay readable.
+
 ## 0.5.0 – color themes
-- More → Color theme: Forest (the original), Ocean, Sunset or Plum. Changes the buttons, highlights, background and phone toolbar color, in light and dark mode. Saved on that phone only (`mpc-theme`, no personal data); each person picks their own. Dog colors stay the same so each dog is always recognizable.
+- More → Color theme: Forest (the original), Ocean, Sunset, Plum, Blush, Rose, Mint or Lilac. Changes the buttons, highlights, background and phone toolbar color, in light and dark mode. Saved on that phone only (`mpc-theme`, no personal data); each person picks their own. Dog colors stay the same so each dog is always recognizable.
 
 ## 0.4.2 – easier-to-read History
 - Each entry shows an emoji for the task (🥣 feed, 💧 water, 🌳 bathroom, 🦮 walk, and so on) on a tile in the dog's color, and the whole row is tinted and edged in that color. The dog's name is bold underneath.

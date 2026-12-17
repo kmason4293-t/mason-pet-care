@@ -36,6 +36,7 @@ const ev=(h,d,who,col,val)=>`insert into care_events(household_id,dog_id,caregiv
  r=await as(db,A,`update care_events set outcome='None' where id='${E1}' returning id`);ok('events cannot be edited',r.err||r.n===0);
  r=await as(db,A,`delete from care_events where id='${E1}' returning id`);ok('events cannot be deleted',r.err||r.n===0);
  r=await as(db,A,ev(H1,D1,A,'activity','Hack'));ok('unknown activity rejected',!!r.err);
+ r=await as(db,A,ev(H1,D1,A,'activity','Accident'));ok('Accident is an allowed activity',!r.err);
  r=await as(db,A,ev(H1,D1,A,'notes',`'${'x'.repeat(2001)}'`));ok('oversized notes rejected',!!r.err);
  r=await as(db,B,`delete from dogs where id='${D2}' returning id`);ok('non-owner caregiver cannot delete a dog',r.err||r.n===0);
  r=await as(db,A,`delete from dogs where id='${D2}' returning id`);ok('owner can delete an unused dog',!r.err&&r.n===1);

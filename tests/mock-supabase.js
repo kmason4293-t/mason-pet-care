@@ -8,7 +8,7 @@ function createServer(){
  const R=(status,body)=>({ok:status>=200&&status<300,status,text:async()=>body==null?'':JSON.stringify(body)});
  const sess=u=>{const access=jwt(u.id,u.email,u.anon),refresh='rt-'+crypto.randomUUID();st.tokens[access]=u.id;st.refresh[refresh]=u.id;return{access_token:access,refresh_token:refresh,expires_in:3600,user:{id:u.id,email:u.email,is_anonymous:!!u.anon}}};
  st.addUser=(email,password,confirmed=true)=>{const u={id:crypto.randomUUID(),email,password,confirmed};st.users.push(u);return u};
- const ACT=['Feed','Water','Bathroom','Walk','Medication','Comfort','Behavior','Mobility','Grooming','Memory','Other'];
+ const ACT=['Feed','Water','Bathroom','Walk','Medication','Comfort','Behavior','Mobility','Accident','Grooming','Memory','Other'];
  st.fetch=async(url,opts={})=>{
   if(st.offline)throw new TypeError('Failed to fetch');
   const u=new URL(url),m=opts.method||'GET',h=opts.headers||{},body=typeof opts.body==='string'?JSON.parse(opts.body):undefined,p=u.pathname,q=u.searchParams;

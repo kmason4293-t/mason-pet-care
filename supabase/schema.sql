@@ -10,7 +10,7 @@ create table care_events(
   dog_id uuid not null,
   caregiver_id uuid not null references auth.users,
   client_event_id uuid not null,
-  activity text not null check (activity in ('Feed','Water','Bathroom','Walk','Medication','Comfort','Behavior','Mobility','Grooming','Memory','Other')),
+  activity text not null check (activity in ('Feed','Water','Bathroom','Walk','Medication','Comfort','Behavior','Mobility','Accident','Grooming','Memory','Other')),
   outcome text not null check (char_length(outcome) between 1 and 200), outcome_other text check (char_length(outcome_other)<=200),
   details jsonb not null default '{}' check (octet_length(details::text)<=8192), notes text check (char_length(notes)<=2000),
   occurred_at timestamptz not null default now(), created_at timestamptz not null default now(),

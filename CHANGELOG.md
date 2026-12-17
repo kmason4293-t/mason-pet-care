@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 – Accident quick action
+- New **Accident** button in Quick care: Peed inside, Pooped inside, Vomited, Diarrhea, Peed and pooped inside, Other mess. Add a note for details. It saves in three taps like the others.
+- Trends shows accidents per dog (count, last 7 days vs the 7 before, most common) and the vet summary includes them. No diagnosis or advice.
+- Database: `supabase/upgrade-accident-activity.sql` (already applied to the hosted project) allows the new activity value.
+
 ## 0.6.2 – light mode by default
 - More → Color theme has a Light / Auto / Dark switch. Light is the default, even when the phone itself is set to dark. Auto follows the phone. Saved on each phone (`mpc-mode`).
 

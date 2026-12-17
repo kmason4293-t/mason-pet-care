@@ -45,7 +45,8 @@ const APPETITE=['Ate everything','Ate most','Ate half','Ate very little','Refuse
 const ACTS={Feed:{e:'🥣',o:APPETITE},Water:{e:'💧',o:['Refilled','Checked, full']},Bathroom:{e:'🌳',o:['Urinated','Bowel movement','Both','Neither','Not observed']},Walk:{e:'🦮',o:['Completed','Short','Declined']},
  Comfort:{e:'🌤️',l:'Day check',o:['Good day','Okay day','Bad day']},
  Behavior:{e:'🌙',o:['Seems normal','Restless or pacing','Confused or lost','Staring or stuck in a corner','Anxious or clingy','Barking or whining','Awake at night']},
- Mobility:{e:'🦴',o:['Moving well','Stiff','Slow to get up','Struggling on stairs or jumps','Yelped or seemed in pain','Slipped or fell','Would not get up']}};
+ Mobility:{e:'🦴',o:['Moving well','Stiff','Slow to get up','Struggling on stairs or jumps','Yelped or seemed in pain','Slipped or fell','Would not get up']},
+ Accident:{e:'🧹',o:['Peed inside','Pooped inside','Vomited','Diarrhea','Peed and pooped inside','Other mess']}};
 const lab=a=>(ACTS[a]&&ACTS[a].l)||a;
 const CFG=(typeof window!=='undefined'&&window.MPC_CONFIG)||{},CLOUD=!!(CFG.url&&CFG.key);
 const CL={phase:CLOUD?'loading':'ready',msg:'',auth:null,hh:null,members:[],stale:false,at:0};
@@ -266,7 +267,7 @@ function openAct(a){if(!S.sel.length){toast('Choose at least one dog first.');re
  draw();dlg.showModal();f.querySelector('.chip,select')?.focus()}
 let tt;function toast(m,undo){const t=$('#toast');t.replaceChildren(h('span',{},m),...(undo?[h('button',{onclick:()=>{undo();t.hidden=true}},'Undo')]:[]));t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6000)}
 function historyTab(){const n=S.histN||100,all=byTime();return h('div',{},h('h1',{},'History'),isGuest()?h('p',{class:'mute'},'Guests see the last 2 days of activity.'):null,h('div',{class:'legend'},...S.dogs.map((d,i)=>h('span',{},avatar(d,i),d.name))),h('section',{class:'card',style:'margin-top:8px'},...(all.length?all.slice(0,n).flatMap((x,k,a)=>(k===0||day(evOf(a[k-1]))!==day(evOf(x)))?[h('p',{class:'evday'},dayLab(evOf(x))),ev(x,true)]:[ev(x,true)]):[h('p',{class:'mute'},'No entries yet.')]),all.length>n?h('button',{style:'width:100%;margin-top:8px',onclick:()=>{S.histN=n+100;render()}},'Show 100 more'):null,CLOUD&&S.log.length>=500?h('p',{class:'mute'},'Showing the most recent 500 records. Download the CSV for everything.'):null))}
-const VERSION='0.6.2';
+const VERSION='0.7.0';
 const THEMES={forest:['Forest','#1B6B45'],ocean:['Ocean','#0F5FA8'],sunset:['Sunset','#C2410C'],plum:['Plum','#6B21A8'],blush:['Blush','#BE185D'],rose:['Rose','#9F1239'],mint:['Mint','#0F766E'],lilac:['Lilac','#6D28D9']};
 const MODES={light:'Light',auto:'Auto',dark:'Dark'};
 function curMode(){try{const k=localStorage.getItem('mpc-mode');return MODES[k]?k:'light'}catch{return'light'}}
@@ -317,13 +318,14 @@ function dayRatings(id,keys){const set=new Set(keys),by={};byTime().filter(r=>!r
 const cnt=(by,keys)=>({g:keys.filter(k=>by[k]==='Good day').length,o:keys.filter(k=>by[k]==='Okay day').length,b:keys.filter(k=>by[k]==='Bad day').length});
 function trendData(d,n){const today=day(Date.now()),keys=Array.from({length:n},(_,i)=>dkAdd(today,i-n+1)),set=new Set(keys),ev=S.log.filter(r=>!r.void&&r.dog===d.id&&set.has(day(evOf(r))));
  const by=dayRatings(d.id,keys),c=cnt(by,keys),k14=Array.from({length:14},(_,i)=>dkAdd(today,i-13)),by14=dayRatings(d.id,k14),w1=cnt(by14,k14.slice(7)),w0=cnt(by14,k14.slice(0,7));
- const beh=ev.filter(r=>r.act==='Behavior'),odd=beh.filter(r=>r.outcome!=='Seems normal'),mob=ev.filter(r=>r.act==='Mobility'),weeks=[3,2,1,0].map(i=>{const ks=new Set(Array.from({length:7},(_,j)=>dkAdd(today,-(i*7)-j))),m=S.log.filter(r=>!r.void&&r.dog===d.id&&r.act==='Mobility'&&ks.has(day(evOf(r))));return{total:m.length,hard:m.filter(r=>r.outcome!=='Moving well').length}});
- return{keys,by,c,w1,w0,rated:c.g+c.o+c.b,beh,odd,buckets:BUCKETS.map(([l,f])=>[l,odd.filter(r=>f(hourET(evOf(r)))).length]),mob,weeks,any:ev.some(r=>['Comfort','Behavior','Mobility'].includes(r.act))}}
+ const beh=ev.filter(r=>r.act==='Behavior'),odd=beh.filter(r=>r.outcome!=='Seems normal'),acc=ev.filter(r=>r.act==='Accident'),mob=ev.filter(r=>r.act==='Mobility'),weeks=[3,2,1,0].map(i=>{const ks=new Set(Array.from({length:7},(_,j)=>dkAdd(today,-(i*7)-j))),m=S.log.filter(r=>!r.void&&r.dog===d.id&&r.act==='Mobility'&&ks.has(day(evOf(r))));return{total:m.length,hard:m.filter(r=>r.outcome!=='Moving well').length}});
+ return{keys,by,c,w1,w0,rated:c.g+c.o+c.b,beh,odd,buckets:BUCKETS.map(([l,f])=>[l,odd.filter(r=>f(hourET(evOf(r)))).length]),mob,acc,accW1:S.log.filter(r=>!r.void&&r.dog===d.id&&r.act==='Accident'&&k14.slice(7).includes(day(evOf(r)))).length,accW0:S.log.filter(r=>!r.void&&r.dog===d.id&&r.act==='Accident'&&k14.slice(0,7).includes(day(evOf(r)))).length,weeks,any:ev.some(r=>['Comfort','Behavior','Mobility','Accident'].includes(r.act))}}
 function summaryText(n){const L=['Mason Pet Care summary, last '+n+' days (Eastern time).','These are the owners’ observations, not a diagnosis.',''];
  S.dogs.forEach(d=>{const t=trendData(d,n);if(!t.any)return;L.push(d.name);
   if(t.rated)L.push('  Day check: '+t.c.g+' good, '+t.c.o+' okay, '+t.c.b+' bad ('+t.rated+' days rated). Last 7 days: '+t.w1.g+' good, '+t.w1.o+' okay, '+t.w1.b+' bad. Previous 7 days: '+t.w0.g+' good, '+t.w0.o+' okay, '+t.w0.b+' bad.');
   if(t.beh.length){L.push('  Behavior: '+t.odd.length+' unusual entr'+(t.odd.length===1?'y':'ies')+' out of '+t.beh.length+' logged. By time: '+t.buckets.map(([l,x])=>l+' '+x).join('; ')+'. Most common: '+(tally(t.odd.map(r=>r.outcome)).slice(0,4).map(([o,x])=>o+' ('+x+')').join(', ')||'none')+'.')}
   if(t.mob.length){L.push('  Mobility: '+t.mob.filter(r=>r.outcome!=='Moving well').length+' of '+t.mob.length+' checks showed stiffness or struggle. Most common: '+(tally(t.mob.filter(r=>r.outcome!=='Moving well').map(r=>r.outcome)).slice(0,4).map(([o,x])=>o+' ('+x+')').join(', ')||'none')+'.')}
+  if(t.acc.length){L.push('  Accidents: '+t.acc.length+' logged. Last 7 days: '+t.accW1+'. Previous 7 days: '+t.accW0+'. Most common: '+tally(t.acc.map(r=>r.outcome)).slice(0,4).map(([o,x])=>o+' ('+x+')').join(', ')+'.')}
   L.push('')});return L.join('\n').trim()}
 function trends(){const n=S.trendDays||30,data=S.dogs.map(d=>[d,trendData(d,n)]),any=data.some(([,t])=>t.any);
  const sel=h('select',{id:'td','aria-label':'Time range',onchange:e=>{S.trendDays=+e.target.value;render()}},...[14,30,90].map(v=>h('option',{value:String(v),selected:v===n},'Last '+v+' days')));
@@ -336,12 +338,13 @@ function trends(){const n=S.trendDays||30,data=S.dogs.map(d=>[d,trendData(d,n)])
    ...t.buckets.map(([l,x])=>{const mx=Math.max(1,...t.buckets.map(b=>b[1]));return h('div',{},h('span',{},l+': '+x),h('div',{class:'bar','aria-hidden':'true'},h('i',{style:'width:'+Math.round(x/mx*100)+'%'})))}),
    t.odd.length>=3?(()=>{const mx=Math.max(...t.buckets.map(b=>b[1])),top=t.buckets.filter(b=>b[1]===mx).map(b=>b[0]);return h('p',{},'Most unusual behavior was logged in the '+top.join(' and ').toLowerCase()+'.')})():null,
    t.odd.length?h('p',{class:'mute'},'Most common: '+tally(t.odd.map(r=>r.outcome)).slice(0,4).map(([o,x])=>o+' ('+x+')').join(', ')+'.'):null):null,
+  t.acc.length?h('div',{},h('h3',{},'Accidents'),h('p',{},h('b',{},t.acc.length+' logged'),' in the last '+n+' days.'),n>=14?h('p',{class:'mute'},'Last 7 days: '+t.accW1+'. The 7 days before: '+t.accW0+'.'):null,h('p',{class:'mute'},'Most common: '+tally(t.acc.map(r=>r.outcome)).slice(0,4).map(([o,x])=>o+' ('+x+')').join(', ')+'.')):null,
   t.mob.length?h('div',{},h('h3',{},'Mobility'),h('p',{},h('b',{},t.mob.filter(r=>r.outcome!=='Moving well').length+' of '+t.mob.length),' checks showed stiffness or struggle.'),
    ...t.weeks.map((w,i)=>h('p',{class:'mute',style:'margin:2px 0'},['3 weeks ago','2 weeks ago','Last week','This week'][i]+': '+(w.total?w.hard+' of '+w.total+' checks':'no checks'))),
    tally(t.mob.filter(r=>r.outcome!=='Moving well').map(r=>r.outcome)).length?h('p',{class:'mute'},'Most common: '+tally(t.mob.filter(r=>r.outcome!=='Moving well').map(r=>r.outcome)).slice(0,4).map(([o,x])=>o+' ('+x+')').join(', ')+'.'):null):null):null;
  const sm=h('textarea',{class:'sum',readonly:'','aria-label':'Summary to share with your vet',id:'sumt'});sm.value=summaryText(n);const msg=h('p',{class:'mute',role:'status'});
- return h('div',{},h('h1',{},'Trends'),h('p',{class:'mute'},'Built from the day checks, behavior and mobility entries you log on Home.'),h('label',{for:'td'},'Show'),sel,
-  ...(any?data.map(card):[h('section',{class:'card'},h('p',{},'Nothing to show yet. On Home, tap Day check, Behavior or Mobility, or use “How was today?”. Patterns appear here.'))]),
+ return h('div',{},h('h1',{},'Trends'),h('p',{class:'mute'},'Built from the day checks, behavior, mobility and accident entries you log on Home.'),h('label',{for:'td'},'Show'),sel,
+  ...(any?data.map(card):[h('section',{class:'card'},h('p',{},'Nothing to show yet. On Home, tap Day check, Behavior, Mobility or Accident, or use “How was today?”. Patterns appear here.'))]),
   h('section',{class:'card'},h('h2',{},'About evening behavior'),h('p',{class:'mute'},'Restlessness, pacing, confusion or night waking that gets worse late in the day is often called sundowning in older dogs. Noting when it happens and what it looks like helps your vet work out the cause. Only a vet can do that.')),
   h('section',{class:'card'},h('h2',{},'Share with your vet'),h('p',{class:'mute'},'A plain summary of the counts above. Edit it freely.'),sm,h('button',{style:'width:100%;margin-top:8px',onclick:()=>{try{navigator.clipboard.writeText(sm.value).then(()=>{msg.textContent='Copied.'},()=>{sm.select();msg.textContent='Select the text and copy it.'})}catch{sm.select();msg.textContent='Select the text and copy it.'}}},'Copy summary'),msg),
   h('p',{class:'mute'},'These are your observations. The app does not diagnose or judge quality of life. If bad days are becoming more common, or something changes suddenly, talk with your vet. For urgent signs such as trouble breathing, collapse, a seizure or severe pain, call your vet or an emergency clinic right away.'))}

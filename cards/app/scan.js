@@ -10,6 +10,8 @@ function findDate(t,today){const [Y]=today.split('-').map(Number);let m=/\b(\d{1
  if(mo<1||mo>12||d<1||d>31)return null;if(y&&y<100)y+=2000;if(!y){y=Y;if(`${y}-${pad(mo)}-${pad(d)}`>today)y--}
  const s=`${y}-${pad(mo)}-${pad(d)}`;if(new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s||s>today||y<Y-3)return null;return{s,text:m[0]}}
 const SKIP=/\b(total|balance|available|credit limit|minimum|statement|search|checking|savings|payment due|last updated)\b/i;
+// "Transfer from savings" is a real line; a bare "Savings" is a page heading.
+const skip=t=>SKIP.test(t)&&!/\b(transfer|xfer|deposit|zelle|from)\b/i.test(t);
 const FULL=/^([-–—−+(]*)\$?([-–—−]?)(\d{1,3}(?:,\d{3})+|\d+)[.,](\d{2})\)?$/;
 function cleanName(t){t=t.replace(/\d{6,}/g,'').replace(/[|_~©®°«»<>]/g,' ').replace(/^[^A-Za-z0-9]+/,'').replace(/(\.{2,}|…)\s*$/,'').replace(/\s+/g,' ').trim();if(/^(debit|credit|pos|card|check)?\s*(card\s*)?purch/i.test(t))return'Card purchase';
  if(t===t.toUpperCase())t=t.toLowerCase().replace(/(^|[\s&\-\/])([a-z])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\.Com\b/i,'.com');return t.slice(0,80)}
@@ -23,21 +25,22 @@ function parse(words,W,today,second){words=words.filter(w=>w.t.trim());if(!words
  for(const w of [...words].sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1))){const c=(w.y0+w.y1)/2,l=lines.find(l=>Math.abs(l.c-c)<H*.55);if(l){l.w.push(w);l.c=l.w.reduce((n,x)=>n+(x.y0+x.y1)/2,0)/l.w.length}else lines.push({c,w:[w]})}
  for(const l of lines){l.w.sort((a,b)=>a.x0-b.x0);l.t=l.w.map(w=>w.t).join(' ')}
  // amounts sit on the right; "$" with no cents means something covered part of it
- const am=[];for(const l of lines){if(SKIP.test(l.t))continue;for(let i=l.w.length-1;i>=0;i--){const w=l.w[i];if(w.x1<W*.55)break;let t=w.t.replace(/^[^\d$+(\-–—−]+/,'').replace(/[^\d)]+$/,''),sign=i&&/^[-–—−+]$/.test(l.w[i-1].t)?l.w[i-1].t:'';const m=FULL.exec(t);
-   if(m&&(/\$/.test(t)||m[4]))am.push({c:(w.y0+w.y1)/2,x0:sign?l.w[i-1].x0:w.x0,v:+(m[3].replace(/,/g,'')+'.'+m[4]),neg:/[-–—−(]/.test(sign+m[1]+m[2])});else if(/\$\s?\d/.test(w.t))am.push({c:(w.y0+w.y1)/2,x0:w.x0,v:null,raw:/\$\d{3,}$/.test(t)?+t.replace(/\D/g,'')/100:0,neg:/[-–—−]/.test(w.t)});else continue;break}}
+ const am=[];for(const l of lines){if(skip(l.t))continue;for(let i=l.w.length-1;i>=0;i--){const w=l.w[i];if(w.x1<W*.55)break;let t=w.t.replace(/^[^\d$+(\-–—−]+/,'').replace(/[^\d)]+$/,''),sign=i&&/^[-–—−+]$/.test(l.w[i-1].t)?l.w[i-1].t:'';const m=FULL.exec(t);
+   if(m&&(/\$/.test(t)||m[4]))am.push({c:(w.y0+w.y1)/2,x0:sign?l.w[i-1].x0:w.x0,v:+(m[3].replace(/,/g,'')+'.'+m[4]),neg:/[-–—−(]/.test(sign+m[1]+m[2]),plus:/\+/.test(sign+m[1])});else if(/\$\s?\d/.test(w.t))am.push({c:(w.y0+w.y1)/2,x0:w.x0,v:null,raw:/\$\d{3,}$/.test(t)?+t.replace(/\D/g,'')/100:0,neg:/[-–—−]/.test(w.t)});else continue;break}}
  // Second reading of the amounts alone. A lost decimal point is recovered only if both readings have the same digits.
  if(second)for(const a of am){const b=second.find(b=>Math.abs(b.c-a.c)<H);if(a.v!=null)a.unsure=!b||b.v!==a.v;else if(a.raw){a.v=a.raw;a.unsure=!b||b.v!==a.raw}}
- const dl=lines.map(l=>({l,d:SKIP.test(l.t)?null:findDate(l.t,today)})).filter(x=>x.d);am.sort((a,b)=>a.c-b.c);
+ const dl=lines.map(l=>({l,d:skip(l.t)?null:findDate(l.t,today)})).filter(x=>x.d);am.sort((a,b)=>a.c-b.c);
  // A date line whose amount was not seen at all still gets a row, so nothing goes missing quietly.
  if(am.length>1&&dl.length>=am.length*.7){const gaps=am.slice(1).map((a,i)=>a.c-am[i].c).sort((a,b)=>a-b),g=gaps[gaps.length>>1],off=[];for(const a of am){const n=dl.reduce((b,x)=>!b||Math.abs(x.l.c-a.c)<Math.abs(b.l.c-a.c)?x:b,null);off.push(n.l.c-a.c)}off.sort((a,b)=>a-b);const o=off[off.length>>1];if(Math.abs(o)<g*.5)for(const x of dl)if(!am.some(a=>Math.abs(a.c-(x.l.c-o))<g*.5))am.push({c:x.l.c-o,x0:W*.72,v:null,neg:null});am.sort((a,b)=>a.c-b.c)}
  const out=[];for(let i=0;i<am.length;i++){const a=am[i],gp=i?a.c-am[i-1].c:(am[1]?am[1].c-a.c:H*6),gn=am[i+1]?am[i+1].c-a.c:gp,top=a.c-Math.min(gp/2,H*4),bot=a.c+Math.min(gn/2,H*4);let date=null,name='',best=1e9,all='';
-  for(const l of lines){if(l.c<top||l.c>bot||SKIP.test(l.t))continue;const left=l.w.filter(w=>w.x1<=a.x0+2),d=findDate(l.t,today);let t=left.map(w=>w.t).join(' ');if(d){date=date||d.s;t=t.replace(d.text,'')}t=t.replace(/\b(pending|posted|processing|today|yesterday)\b/ig,'');if((t.match(/[A-Za-z]/g)||[]).length<3)continue;all+=' '+t;const k=(d||/pending|posted/i.test(l.t)?1e4:0)+l.c;if(k<best){best=k;name=t}}
+  for(const l of lines){if(l.c<top||l.c>bot||skip(l.t))continue;const left=l.w.filter(w=>w.x1<=a.x0+2),d=findDate(l.t,today);let t=left.map(w=>w.t).join(' ');if(d){date=date||d.s;t=t.replace(d.text,'')}t=t.replace(/\b(pending|posted|processing|today|yesterday)\b/ig,'');if((t.match(/[A-Za-z]/g)||[]).length<3)continue;all+=' '+t;const k=(d||/pending|posted/i.test(l.t)?1e4:0)+l.c;if(k<best){best=k;name=t}}
   if(!date)for(const x of dl)if(x.l.c<a.c)date=x.d.s; // date heading above a group of rows
-  if(!date&&!name)continue;name=cleanName(name);out.push({name,day:date,amount:a.v,neg:a.neg,hint:all,interest:/\binterest charge/i.test(all),unsure:!!a.unsure,own:dl.some(x=>x.l.c>=top&&x.l.c<=bot)})}
+  if(!date&&!name)continue;name=cleanName(name);out.push({name,day:date,amount:a.v,neg:a.neg,plus:!!a.plus,hint:all,interest:/\binterest charge/i.test(all),unsure:!!a.unsure,own:dl.some(x=>x.l.c>=top&&x.l.c<=bot)})}
  // Where nearly every row carries its own date, one without is a cut-off header or a menu, not a purchase.
  if(out.filter(r=>r.own).length>=out.length*.7)for(let i=out.length-1;i>=0;i--)if(!out[i].own)out.splice(i,1);
  // The sign most rows share means money out; the odd ones are deposits, payments or refunds.
- const k=out.filter(r=>r.neg!=null),n=k.filter(r=>r.neg).length,outNeg=n*2>=k.length&&n>0;for(const r of out){r.moneyIn=r.neg!=null&&r.neg!==outNeg;r.cat=guess(r.name);if(r.cat==='other')r.cat=(HINT.find(g=>g[1].test(r.hint))||['other'])[0];delete r.hint;delete r.neg;delete r.own}return out}
+ // A printed "+" is always money in, and so is a deposit-type name with no sign, even when every row is one.
+ const IN=/payroll|direct dep|\bdeposit|zelle (payment )?from|cash ?out|instant pay|\bach credit|tax ref|refund/i,k=out.filter(r=>r.neg!=null&&!r.plus),n=k.filter(r=>r.neg).length,outNeg=n*2>=k.length&&n>0;for(const r of out){r.moneyIn=r.plus||(r.neg!=null&&r.neg!==outNeg)||(r.neg===false&&IN.test(r.hint));delete r.plus;r.cat=guess(r.name);if(r.cat==='other')r.cat=(HINT.find(g=>g[1].test(r.hint))||['other'])[0];delete r.hint;delete r.neg;delete r.own}return out}
 // Costco receipt: [E] item number, short name, price, tax letter. A line ending in "-" is money off the item it names.
 function parseReceipt(words,W,today,second){words=words.filter(w=>w.t.trim());const none={items:[],day:null,ok:null};if(!words.length)return none;const hs=words.map(w=>w.y1-w.y0).sort((a,b)=>a-b),H=hs[hs.length>>1],lines=[];
  for(const w of [...words].sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1))){const c=(w.y0+w.y1)/2,l=lines.find(l=>Math.abs(l.c-c)<H*.6);if(l){l.w.push(w);l.c=l.w.reduce((n,x)=>n+(x.y0+x.y1)/2,0)/l.w.length}else lines.push({c,w:[w]})}

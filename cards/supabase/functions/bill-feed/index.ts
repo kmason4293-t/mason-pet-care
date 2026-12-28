@@ -10,5 +10,5 @@ Deno.serve(async (req: Request) => {
   const d = await r.json();
   if (!d) return new Response("Not found", { status: 404 });
   const now = new Date(), today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  return new Response(buildFeed(d.bills, today, now.toISOString().slice(0, 19).replace(/[-:]/g, "") + "Z"), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, no-store" } });
+  return new Response(buildFeed(d.bills, today, now.toISOString().slice(0, 19).replace(/[-:]/g, "") + "Z", d.events), { headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, no-store" } });
 });

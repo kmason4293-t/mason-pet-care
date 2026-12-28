@@ -14,6 +14,7 @@ export function buildFeed(bills, today, stamp) {
     let [y, m] = b.track_from.split("-").map(Number);
     for (;; m === 12 ? (y++, m = 1) : m++) {
       const cycle = `${y}-${pad(m)}-01`; if (cycle > end) break;
+      if (b.every > 1) { const [fy, fm] = b.first.split("-").map(Number), gap = (y - fy) * 12 + m - fm; if (gap < 0 || gap % b.every) continue; } // yearly, every 6 months...
       const due = `${y}-${pad(m)}-${pad(Math.min(b.due_day, new Date(Date.UTC(y, m, 0)).getUTCDate()))}`;
       if (due < b.track_from || due > end || b.paid.includes(cycle)) continue;
       const late = due < today; if (late && b.autopay) continue;

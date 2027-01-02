@@ -5,7 +5,7 @@ let pass=0,fail=0;const ok=(n,c)=>{c?pass++:fail++;console.log((c?'PASS ':'FAIL 
 const [A,B,C,F]=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444'];
 const H1='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',H2='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',D1='d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1',D2='d2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2',D3='d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3',E1='e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1';
 async function boot(){const db=new PGlite();
- await db.exec(`create role anon nologin;create role authenticated nologin;create schema auth;create table auth.users(id uuid primary key, email text, is_anonymous boolean not null default false);
+ await db.exec(`create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;create schema auth;create table auth.users(id uuid primary key, email text, is_anonymous boolean not null default false);
  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  create schema storage;create table storage.buckets(id text primary key,name text,public boolean default false,file_size_limit bigint,allowed_mime_types text[]);
  create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,owner uuid);alter table storage.objects enable row level security;
@@ -137,5 +137,31 @@ const ev=(h,d,who,col,val)=>`insert into care_events(household_id,dog_id,caregiv
  r=await as(db,GU,`select redeem_guest_code('EEEE-EEEE-EEEE','Late')`);ok('expired code is refused',!!r.err);
  await db.exec(`reset role;update household_members set role='guest',expires_at=now()-interval '1 second' where user_id='${GU}' and household_id='${H1}'`);
  r=await as(db,GU,`select count(*) c from dogs`);ok('guest whose time has run out sees nothing',+r.rows[0].c===0);
+
+ // ---- one-tap buttons
+ await db.exec(`reset role;update dogs set meals='{Breakfast}' where id='${D1}';insert into dogs(household_id,name,archived) values('${H1}','Oldie',true)`);
+ const Q=async(t,w,d)=>{await db.exec('set role service_role');try{return (await db.query('select quick_log($1,$2,$3) m',[t,w,d])).rows[0].m}catch(e){return 'ERR '+e.message}finally{await db.exec('reset role')}},N=async()=>+(await db.query(`select count(*) c from care_events where details->>'via'='button'`)).rows[0].c;
+ r=await as(db,null,`select my_quick_link('on')`);ok('buttons: signed-out cannot get a link',!!r.err);
+ r=await as(db,GU,`select my_quick_link('on')`);ok('buttons: guest cannot get a link',!!r.err);
+ r=await as(db,B,`select my_quick_link() l`);ok('buttons: off until turned on',!r.err&&r.rows[0].l===null);
+ r=await as(db,B,`select my_quick_link('on') l`);const qt=r.rows[0].l;ok('buttons: caregiver gets a 64-character link',/^[0-9a-f]{64}$/.test(qt));
+ r=await as(db,B,`select my_quick_link('on') l`);ok('buttons: asking again keeps the same link',r.rows[0].l===qt);
+ r=await as(db,A,`select my_quick_link() l`);ok('buttons: another caregiver does not see it',r.rows[0].l===null);
+ r=await as(db,A,`select * from quick_links`);ok('buttons: the link table cannot be read',!!r.err);
+ r=await as(db,A,`select quick_log('${qt}','fed','all')`);ok('buttons: signed-in users cannot call quick_log directly',!!r.err);
+ r=await as(db,null,`select quick_log('${qt}','fed','all')`);ok('buttons: signed-out users cannot call quick_log directly',!!r.err);
+ let m=await Q(qt,'fed',D1);r=await db.query(`select * from care_events where details->>'via'='button'`);ok('buttons: fed saves one Served entry, as that caregiver, with the meal ['+m+']',m==='Saved: Gunner breakfast.'&&r.rows.length===1&&r.rows[0].caregiver_id===B&&r.rows[0].outcome==='Served'&&r.rows[0].details.meal==='Breakfast');
+ m=await Q(qt,'fed',D1);ok('buttons: same meal twice is not saved twice',/Nothing new saved.*Already logged today: Gunner breakfast/.test(m)&&await N()===1);
+ await db.query(`insert into event_corrections(event_id,corrected_by,previous,new_values) values($1,$2,'{}','{"void":true}')`,[r.rows[0].id,B]);m=await Q(qt,'fed',D1);ok('buttons: after a void it can be logged again',/^Saved/.test(m)&&await N()===2);
+ m=await Q(qt,'meds',D1);ok('buttons: meds save ['+m+']',m==='Saved: Gunner meds.');
+ m=await Q(qt,'meds',D1);ok('buttons: meds again within 30 minutes are not saved',/Already logged in the last 30 minutes/.test(m)&&await N()===3);
+ m=await Q(qt,'meds','all');ok('buttons: archived dogs are left out of all dogs',!/Oldie/.test(m));
+ const before=await N();m=await Q(qt,'fed',D3);ok('buttons: another household\'s dog is refused',/not found/.test(m)&&await N()===before);
+ m=await Q(qt,'Hack','all');ok('buttons: other activities are refused',/^Not saved/.test(m)&&await N()===before);
+ m=await Q('0'.repeat(64),'fed','all');ok('buttons: unknown link does nothing',m===null&&await N()===before);
+ await db.exec(`insert into care_events(household_id,dog_id,caregiver_id,client_event_id,activity,outcome,details) select '${H1}','${D1}','${B}',gen_random_uuid(),'Water','x','{"via":"button"}' from generate_series(1,40)`);m=await Q(qt,'meds','all');ok('buttons: limited to 40 an hour',/Too many/.test(m));
+ await db.exec(`delete from care_events where outcome='x'`);
+ r=await as(db,B,`select my_quick_link('off')`);m=await Q(qt,'meds','all');ok('buttons: turned off means the link is dead',m===null);
+ r=await as(db,B,`select my_quick_link('on') l`);const q2=r.rows[0].l;await db.exec(`delete from household_members where user_id='${B}'`);m=await Q(q2,'meds','all');ok('buttons: a new link differs, and dies when the caregiver is removed',q2!==qt&&m===null);
 
  console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0)})();

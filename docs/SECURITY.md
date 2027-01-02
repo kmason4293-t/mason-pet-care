@@ -23,6 +23,10 @@
 - Advisor: the 4 new RPCs join the intentional SECURITY DEFINER warnings (each checks ownership or guest status inside). `guest_codes` shows an INFO "RLS enabled, no policy": intentional, nothing but the RPCs can touch it.
 - Supabase advisor also notes leaked-password protection is off (dashboard setting).
 
+## One-tap buttons (v0.13.0)
+- Each caregiver can create one 256-bit-style random link (two v4 UUIDs). It is a bearer key: whoever has it can add "fed" and "meds" entries as that person, up to 40 an hour. It cannot list, change or delete records. Its reply reveals dog names and whether that meal (today) or meds (last 30 minutes) is already logged.
+- Only POST saves, so link previews do nothing. Turning it off deletes the token; removing a caregiver does too. `quick_links` has no policies on purpose; only the two functions touch it, and `quick_log` is callable by the service role only.
+
 ## Open items
 - CSP allows `'unsafe-inline'` scripts. `frame-ancestors` cannot be set via meta tag (needs host headers).
 - Auth settings (sign-up lockdown, redirect URLs, email confirmation) are dashboard steps — see DEPLOYMENT.md.

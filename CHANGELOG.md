@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 – meds and one-tap iPhone buttons
+- New **Meds** button in Quick care (Given, Partly taken, Refused, Spit out). Each dog's Home card shows when meds were last given today.
+- More → **One-tap buttons**: a private link for each caregiver, used by Apple Shortcuts to log "fed" or "meds" for one dog or all dogs without opening the app. The link can only add those entries. Turn it off any time.
+- A meal already logged today, or meds logged in the last 30 minutes, is not saved twice by a button. The phone says so.
+- A button saves a feeding as "Served", because it cannot know how much was eaten. Use Edit in History to add that.
+- Fixed: lunch entries now keep their meal name after a reload.
+- Database: `quick_links`, `my_quick_link`, `quick_log` (`supabase/upgrade-quick-buttons.sql`) and the `quick-log` web function.
+
 ## 0.12.0 – Snack button and edit history
 - New **Snack** button in Quick care: Eggs, Apple, Berries, Carrots, Banana, Green beans, Pumpkin, Plain chicken, Peanut butter, Dog treat, or Other. It saves as a Feed entry with meal Snack, so it still counts toward the Home snack check and the care log. If a dog has the food on its Never give list, the app asks before saving.
 - **Press and hold** an entry in History (or tap its **Edit** button) to change the food or outcome, meal, time or notes. The old entry stays in History crossed out and the corrected one is added, so nothing is lost. Not available to guests or while offline.
